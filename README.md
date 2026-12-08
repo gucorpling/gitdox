@@ -4,7 +4,7 @@ GitDOX is an online editor for version controlled collaborative XML, spreadsheet
 
 *The main branch currently tracks the React based GitDOX v2.X - for older versions using EtherCalc see the legacy branch*
 
-The user interface is built using React, integrating an XML editor based on [CodeMirror](https://codemirror.net) and a spreadsheet interface derived from [x-data-spreadsheet](https://github.com/myliang/x-spreadsheet). A Python Pydantic API controls the backend, with Redis as a database and GitHub for remote storage. 
+The user interface is built using React, integrating an XML editor based on [CodeMirror](https://codemirror.net), a spreadsheet interface derived from [x-data-spreadsheet](https://github.com/myliang/x-spreadsheet), and dedicated annotation UI components for entities and coreference (Spannotator), (enhanced) Universal Dependencies syntax trees (Dendroid), multilevel segmentation and (enhanced) Rhetorical Structure Theory (port of rstWeb). A Python Pydantic API controls the backend, with Redis as a database and GitHub for remote storage. 
 
 GitDOX is developed by the [Corpling lab](https://gucorpling.org/corpling/) at Georgetown University. It is in active use by [Coptic SCRIPTORIUM](https://copticscriptorium.org/) as an xml editor/transcription tool/annotation environment for Coptic texts, and by the [GUM corpus](https://gucorpling.org/gum/) to build a multilayer corpus of English Web genres.
 
@@ -13,16 +13,18 @@ Some scenarios when GitDOX is helpful:
   * Many annotators, limited training
     * You want to just give annotators a login (browser based)
     * You use complex **XML** validation schemas and update them for all users
+    * You're annotating parses with **UD style syntax trees** or **RST discourse parses**
     * You use **spreadsheets** to annotate and have annotators already familiar with tools like Excel
     * You're doing named entity, coreference or entity linking annotation
   * You need version control and like GitHub
-    * Use commit history from GitDOX directly on GitHub
+    * Use commit history from GitDOX directly on GitHub or restore backed up documents
     * Link annotator accounts to GitHub accounts
     * Make conflicts impossible for inexperienced Git users (each committed version overwrites previous doc, but remains diffable)
   * Using a dashboard to coordinate annotation
     * You can use validation rules and assignments to check document status
     * Built in metadata and export functions to manage data releases
     * Combined with version control, you can track annotator progress towards data release
+  * You need complex instant validation of annotations on each edit
  
 For more information see https://gucorpling.org/gitdox/
 
@@ -44,6 +46,8 @@ The main app configuration can be adjusted in the main project based on the proj
     * Run npm run dev
     * Open http://localhost:5173 in your browser
     * Initialize the project by clicking "Need to initialize first run?", then filling in the user name, password and master password and clicking "Bootstrap DB"
+
+To test backend installation, you can optionally install the backend test dependencies with `pip install -r backend/requirements-test.txt`, then run `python -m pytest` from the repository root. Tests and their local fixtures are in `backend/tests/`; the RST tests also use shared frontend examples. 
 
 ### Server installation
 
