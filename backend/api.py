@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
 from io import BytesIO
 from pydantic import BaseModel, Field, field_validator
 from gdutils import social_to_sgml, sgml_to_social, get_social_stylesheets, split_socialcalc, split_xml_lines
+from convert_conllu import social_to_conllu
 from github_utils import GitHubUtility
 from excel import parse_socialcalc_to_xlsx, parse_xlsx_to_socialcalc
 from validate import run_all_validations    
@@ -2598,7 +2599,7 @@ def mutate_document_contents(
 def export_corpus_zip(
         project_name: str,
         corpus_name: str,
-        mode: Literal["xml", "spreadsheet"] = "xml",
+        mode: Literal["xml", "spreadsheet", "conllu"] = "xml",
         extension: Optional[str] = None,
         config: Optional[str] = None,
         current_user: dict = Depends(require_admin(0))
@@ -2609,8 +2610,8 @@ def export_corpus_zip(
     Parameters:
     - project_name: The project containing the corpus
     - corpus_name: The corpus to export
-    - mode: Export format 'xml' or 'spreadsheet' (default: 'xml')
-    - extension: Optional file extension without the dot (default: 'xml' for xml mode, 'sgml' for spreadsheet)
+    - mode: Export format 'xml', 'spreadsheet', or 'conllu' (default: 'xml')
+    - extension: Optional file extension without the dot
     - config: Optional configuration file name for SGML export (for spreadsheet mode)
 
     Returns:
@@ -2624,6 +2625,10 @@ def export_corpus_zip(
     - Converts content_spreadsheet to SGML using social_to_sgml
     - Includes metadata from each document
     - Files named <docname>.<ext> inside the zip (default ext: .sgml)
+
+    In CoNLL-U mode:
+    - Converts content_spreadsheet using the project's Dendroid configuration
+    - Fails with a document-specific error if a spreadsheet cannot be exported
     """
     from fastapi.responses import StreamingResponse
     if current_user.get('project_name') != project_name: raise HTTPException(status_code=403, detail="Access denied to this project")
@@ -2631,12 +2636,15 @@ def export_corpus_zip(
         raise HTTPException(status_code=403, detail="This user is not allowed to access that corpus.")
 
     fmt = (mode or "xml").strip().lower()
-    if fmt not in {"xml", "spreadsheet"}:
-        raise HTTPException(status_code=400, detail="mode must be 'xml' or 'spreadsheet'")
+    if fmt not in {"xml", "spreadsheet", "conllu"}:
+        raise HTTPException(status_code=400, detail="mode must be 'xml', 'spreadsheet', or 'conllu'")
+    dendroid_config = get_project_config(project_name).get("dendroid") if fmt == "conllu" else None
+    if fmt == "conllu" and (not isinstance(dendroid_config, dict) or not dendroid_config):
+        raise HTTPException(status_code=400, detail="CoNLL-U export requires a Dendroid project configuration")
 
     # Determine file extension
     if extension is None:
-        ext = "xml" if fmt == "xml" else "sgml"
+        ext = {"xml": "xml", "spreadsheet": "sgml", "conllu": "conllu"}[fmt]
     else:
         ext = extension.strip().lstrip(".")  # Remove leading dot if present
         if not ext:
@@ -2701,6 +2709,12 @@ def export_corpus_zip(
                         if not content:
                             continue
 
+                    elif fmt == "conllu":
+                        content_spreadsheet = doc_data.get("content_spreadsheet", "")
+                        if not content_spreadsheet:
+                            raise ValueError("Document has no spreadsheet content")
+                        content = social_to_conllu(content_spreadsheet, dendroid_config)
+
                     else:  # fmt == "spreadsheet"
                         # Convert spreadsheet to SGML
                         content_spreadsheet = doc_data.get("content_spreadsheet", "")
@@ -2730,8 +2744,14 @@ def export_corpus_zip(
                     # Add file to ZIP
                     zf.writestr(filename, content)
 
-                except Exception:
+                except ValueError as e:
+                    if fmt == "conllu":
+                        raise HTTPException(status_code=400, detail=f"CoNLL-U export failed for '{docname}': {e}") from e
                     # Skip individual document errors
+                    continue
+                except Exception:
+                    if fmt == "conllu":
+                        raise
                     continue
 
             if corpus_meta_pairs:
@@ -2752,6 +2772,8 @@ def export_corpus_zip(
             }
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Export error: {str(e)}")
 

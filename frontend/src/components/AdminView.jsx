@@ -19,8 +19,9 @@ const buildDefaultAllowedEditors = (editorOptions = []) => {
   return Object.fromEntries(configuredModes.map((mode) => [mode, true]));
 };
 
-export default function AdminView({ apiCall, user, token, projectName, isNavDark, uiConfig = {}, statusCategories = [], refreshStatusCategories, editorOptions = [] }) {
+export default function AdminView({ apiCall, user, token, projectName, isNavDark, uiConfig = {}, dendroidConfig, statusCategories = [], refreshStatusCategories, editorOptions = [] }) {
   const adminLevel = user?.adminlevel ?? 0;
+  const canExportConllu = dendroidConfig && typeof dendroidConfig === 'object' && !Array.isArray(dendroidConfig) && Object.keys(dendroidConfig).length > 0;
   const canManageUsers = adminLevel >= 2;
   const canManageAssignments = adminLevel >= 1;
   const canDeleteUsers = adminLevel >= 2;
@@ -2136,7 +2137,9 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                       <option value="xml">XML</option>
                       <option value="spreadsheet">Spreadsheet (SGML)</option>
                       <option value="xlsx">Spreadsheet (.xlsx)</option>
+                      <option value="conllu" disabled={!canExportConllu}>CoNLL-U (.conllu)</option>
                     </select>
+                    {!canExportConllu && <p className="text-xs text-slate-500 mt-1">CoNLL-U export requires a Dendroid project configuration.</p>}
                   </div>
 
                   {corpusExportMode === 'spreadsheet' && (
@@ -2167,7 +2170,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                       value={corpusExportMode === 'xlsx' ? '' : corpusExportExtension}
                       onChange={(e) => setCorpusExportExtension(e.target.value)}
                       disabled={corpusExportMode === 'xlsx'}
-                      placeholder={corpusExportMode === 'spreadsheet' ? 'Default: sgml' : corpusExportMode === 'xlsx' ? 'N/A (.xlsx only)' : 'Default: xml'}
+                      placeholder={corpusExportMode === 'spreadsheet' ? 'Default: sgml' : corpusExportMode === 'xlsx' ? 'N/A (.xlsx only)' : corpusExportMode === 'conllu' ? 'Default: conllu' : 'Default: xml'}
                     />
                     <p className="text-xs text-slate-500 mt-1">Use extension name without dot, for example: xml, sgml, txt.</p>
                   </div>
