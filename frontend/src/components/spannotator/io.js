@@ -1002,11 +1002,6 @@ function exportSocialCalc({ tokens, entities, groups, socialcalc, config = {} })
     if (shouldWriteEdgeColumns) ensureSlotColumns(entIdCols, 'ent_id', slotIdx);
   };
 
-  const shouldWriteCharOffsetColumn = charOffsetCols.length > 0 || tokens.some((tok) => isMeaningful(tok.char_offset));
-  if (shouldWriteCharOffsetColumn && charOffsetCols.length === 0) {
-    charOffsetCols.push(createNewColumn('char_offset'));
-  }
-
   deleteDataCellsInColumns([
     ...entityCols,
     ...charOffsetCols,
@@ -1222,7 +1217,7 @@ function exportSocialCalc({ tokens, entities, groups, socialcalc, config = {} })
     kept.forEach((col) => columns.push(col));
   };
 
-  if (shouldWriteCharOffsetColumn) {
+  if (charOffsetCols.length > 0) {
     markColumns(charOffsetCols, 1);
   }
   markColumns(entityCols, requiredSlotCount);
@@ -1288,7 +1283,7 @@ function exportSocialCalc({ tokens, entities, groups, socialcalc, config = {} })
       next.forEach((col) => columns.push(col));
     };
 
-    if (shouldWriteCharOffsetColumn) remapColumnsArray(charOffsetCols);
+    if (charOffsetCols.length > 0) remapColumnsArray(charOffsetCols);
     remapColumnsArray(wordCols);
     remapColumnsArray(tokCols);
     remapColumnsArray(sentCols);
