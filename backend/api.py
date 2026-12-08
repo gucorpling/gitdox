@@ -20,7 +20,7 @@ from github_utils import GitHubUtility
 from excel import parse_socialcalc_to_xlsx, parse_xlsx_to_socialcalc
 from validate import run_all_validations    
 from pathlib import Path
-from redis.exceptions import RedisError
+from redis.exceptions import RedisError, WatchError
 from nlp_modules.reorder_sgml import reorder
 
 # NLP modules
@@ -1115,7 +1115,8 @@ def _run_document_validations(doc_id: str) -> dict:
     validation_obj = {
         "status": "ready",
         "rules_run": len(rule_specs),
-        "results": results
+        "results": results,
+        "content_modified_at": float(doc_data.get("last_modified_at") or 0)
     }
 
     r.hset(doc_key, "validation", _dump_json_field(validation_obj))
@@ -1744,7 +1745,8 @@ def _summarize_validation(validation: dict) -> dict:
     return {
         "status": validation.get("status"),
         "rules_run": validation.get("rules_run"),
-        "results": failing_results
+        "results": failing_results,
+        "content_modified_at": validation.get("content_modified_at")
     }
 
 
