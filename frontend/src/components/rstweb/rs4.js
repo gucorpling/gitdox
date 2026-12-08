@@ -83,11 +83,12 @@ export function parseRs4(xml) {
  * Fits a parsed rs4 file to the document. EDU texts must match with whitespace ignored (EDUs belong to the Segmenter),
  * but the rs4 tokenization may differ from the sheet's, so signal word numbers are mapped through character offsets.
  * With `adoptEdus` the EDU segmentation of the rs4 file replaces the document's (it must fall on document word
- * boundaries); otherwise the EDUs must agree with the document's.
- * Returns { error } or { model } with the document's EDU token ranges. `conflict` is set on the error when only the
+ * boundaries); otherwise the EDUs must agree with the document's. With a normalized rstweb `config`, secondary edges and
+ * signals of layers it switches off are dropped, and `warnings` says so.
+ * Returns { error } or { model, warnings } with the document's EDU token ranges. `conflict` is set on the error when only the
  * EDUs differ (the text is the same), so the caller may offer to adopt the file's EDUs.
  */
-export function fitRs4Import(imported, tokenTexts, model, { adoptEdus = false } = {}) {
+export function fitRs4Import(imported, tokenTexts, model, { adoptEdus = false, config = null } = {}) {
   const squash = (s) => String(s).replace(/\s+/g, '');
   const ends = (texts) => texts.reduce((acc, t) => [...acc, (acc.at(-1) ?? 0) + squash(t).length], []);
   const docEnds = ends(tokenTexts);
@@ -128,12 +129,26 @@ export function fitRs4Import(imported, tokenTexts, model, { adoptEdus = false } 
     }
     edus = imported.model.edus.map((e, i) => ({ ...e, start: model.edus[i].start, end: model.edus[i].end }));
   }
+  // Layers switched off in the config have no column to go to, so their annotations are left out of the import
+  const warnings = [];
+  let { secedges, signals } = imported.model;
+  if (config && !config.useSecedge && secedges.length) {
+    warnings.push(`${secedges.length} secondary edge(s) and their signals were not imported, because secondary edges are disabled in the configuration.`);
+    secedges = [];
+    signals = signals.filter((s) => s.target === undefined);
+  }
+  if (config && !config.useSignals && signals.length) {
+    warnings.push(`${signals.length} signal(s) were not imported, because signals are disabled in the configuration.`);
+    signals = [];
+  }
   return {
     model: {
       ...imported.model,
       edus,
-      signals: imported.model.signals.map((s) => ({ ...s, tokens: [...new Set(s.tokens.map(toDoc))] }))
-    }
+      secedges,
+      signals: signals.map((s) => ({ ...s, tokens: [...new Set(s.tokens.map(toDoc))] }))
+    },
+    warnings
   };
 }
 

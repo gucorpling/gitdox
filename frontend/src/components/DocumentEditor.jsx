@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Plus, Trash2, Edit, X, Copy } from 'lucide-react';
 import SpreadsheetEditor from './SpreadsheetEditor';
 import Spannotator from './Spannotator';
 import { Dendroid } from './Dendroid';
 import Segmenter from './Segmenter';
 import RstWeb from './RstWeb';
+import { isRstValidationCurrent } from './rstweb/rst-validation';
 import ValidationBadge from './ValidationBadge';
 import XmlEditor from './XmlEditor';
 import {
@@ -45,11 +46,23 @@ export default function DocumentEditor({
   const [doc, setDoc] = useState(null);
   const [accessDenied, setAccessDenied] = useState('');
   const [contentXml, setContentXml] = useState('');
-  const [contentSpreadsheet, setContentSpreadsheet] = useState('');
+  const [contentSpreadsheet, setContentSpreadsheetState] = useState('');
+  const contentSpreadsheetRef = useRef('');
+  const activeDocIdRef = useRef(docId);
+  const failedSpreadsheetValueRef = useRef(null);
+  useLayoutEffect(() => {
+    activeDocIdRef.current = docId;
+  }, [docId]);
+  const setContentSpreadsheet = useCallback((value) => {
+    contentSpreadsheetRef.current = value;
+    setContentSpreadsheetState(value);
+  }, []);
   const [activeMutationTool, setActiveMutationTool] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isXmlDirty, setIsXmlDirty] = useState(false);
   const [isSpreadsheetDirty, setIsSpreadsheetDirty] = useState(false);
+  const [isSpreadsheetSaving, setIsSpreadsheetSaving] = useState(false);
+  const [contentsLoadedFor, setContentsLoadedFor] = useState(null);
   const [commitMessage, setCommitMessage] = useState('');
   const [isCommittingToGithub, setIsCommittingToGithub] = useState(false);
   const [isRestoringFromGithub, setIsRestoringFromGithub] = useState(false);
@@ -176,7 +189,7 @@ export default function DocumentEditor({
     setIsXmlDirty(false);
     setIsSpreadsheetDirty(false);
     setConflictData(null);
-  }, []);
+  }, [setContentSpreadsheet]);
 
   const checkForConflicts = useCallback(async ({ source = 'passive' } = {}) => {
     if (!docId) return;
@@ -220,6 +233,7 @@ export default function DocumentEditor({
     }
 
     isSavingRef.current = true;
+    setIsSpreadsheetSaving(true);
     setIsAutoSaving(true);
     try {
       const currentTimestamp = timeOverride !== null ? timeOverride : lastModifiedAtRef.current;
@@ -230,6 +244,8 @@ export default function DocumentEditor({
         content_spreadsheet: spreadsheetValue,
         last_modified_at: currentTimestamp
       });
+      if (activeDocIdRef.current !== doc.id) return true;
+      failedSpreadsheetValueRef.current = null;
       
       if (response?.validation) {
         setDoc(prev => ({ ...prev, validation: response.validation }));
@@ -239,16 +255,25 @@ export default function DocumentEditor({
         lastModifiedAtRef.current = response.last_modified_at;
       }
       
-      setHasUnsavedChanges(false);
-      setIsSpreadsheetDirty(false);
+      if (contentSpreadsheetRef.current === spreadsheetValue) {
+        setHasUnsavedChanges(false);
+        setIsSpreadsheetDirty(false);
+      } else {
+        setHasUnsavedChanges(true);
+        setIsSpreadsheetDirty(true);
+      }
       return true;
     } catch (err) {
       console.error(err);
-      checkForConflicts();
-      setHasUnsavedChanges(true);
+      if (activeDocIdRef.current === doc.id) {
+        failedSpreadsheetValueRef.current = spreadsheetValue;
+        checkForConflicts();
+        setHasUnsavedChanges(true);
+      }
       return false;
     } finally {
       isSavingRef.current = false;
+      setIsSpreadsheetSaving(false);
       setIsAutoSaving(false);
     }
   }, [apiCall, contentXml, doc, checkForConflicts]);
@@ -325,9 +350,11 @@ export default function DocumentEditor({
       // content/dirty-flag/timestamp from the old document can ever be attributed to the
       // newly-opened one while the new document is still loading.
       setDoc(null);
+      setContentsLoadedFor(null);
       setAccessDenied('');
       setContentXml('');
       setContentSpreadsheet('');
+      failedSpreadsheetValueRef.current = null;
       setHasUnsavedChanges(false);
       setIsXmlDirty(false);
       setIsSpreadsheetDirty(false);
@@ -378,6 +405,7 @@ export default function DocumentEditor({
         const fallbackContents = contentData.contents || '';
         setContentXml(contentData.content_xml ?? (targetDoc?.mode === 'xml' ? fallbackContents : ''));
         setContentSpreadsheet(contentData.content_spreadsheet ?? (targetDoc?.mode !== 'xml' ? fallbackContents : ''));
+        setContentsLoadedFor(docId);
         setHasUnsavedChanges(false);
         // Tracking variables for Optimistic Concurrency Control
         const serverTime = contentData.last_modified_at || 0;
@@ -392,7 +420,7 @@ export default function DocumentEditor({
       }
     };
     init();
-  }, [docId, projectName, apiCall, normalizeMetadataObject]);
+  }, [docId, projectName, apiCall, normalizeMetadataObject, setContentSpreadsheet]);
 
   useEffect(() => {
     // doc.id must match the current docId prop: while switching documents, doc/contentXml
@@ -409,14 +437,14 @@ export default function DocumentEditor({
   useEffect(() => {
     // doc.id must match the current docId prop: while switching documents, doc/contentSpreadsheet
     // can briefly still reflect the previously-open document even after docId has changed.
-    if (!doc || doc.id !== docId || !(isSpreadsheetBackedMode(doc.mode) || doc.mode === 'dendroid') || !isSpreadsheetDirty) return;
+    if (!doc || doc.id !== docId || !(isSpreadsheetBackedMode(doc.mode) || doc.mode === 'dendroid') || !isSpreadsheetDirty || isSpreadsheetSaving || failedSpreadsheetValueRef.current === contentSpreadsheet) return;
 
     const timer = setTimeout(() => {
       autoSaveSpreadsheetContent(contentSpreadsheet);
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [contentSpreadsheet, doc, doc?.id, doc?.mode, docId, isSpreadsheetDirty, autoSaveSpreadsheetContent]);
+  }, [contentSpreadsheet, doc, doc?.id, doc?.mode, docId, isSpreadsheetDirty, isSpreadsheetSaving, autoSaveSpreadsheetContent]);
 
   useEffect(() => {
     if (!docId) return;
@@ -451,13 +479,11 @@ export default function DocumentEditor({
   }, [docId, checkForConflicts]);
 
   const handleSpreadsheetContentChange = useCallback((nextValue) => {
-    setContentSpreadsheet((prevValue) => {
-      if (prevValue === nextValue) return prevValue;
-      setHasUnsavedChanges(true);
-      setIsSpreadsheetDirty(true);
-      return nextValue;
-    });
-  }, []);
+    if (contentSpreadsheetRef.current === nextValue) return;
+    setContentSpreadsheet(nextValue);
+    setHasUnsavedChanges(true);
+    setIsSpreadsheetDirty(true);
+  }, [setContentSpreadsheet]);
 
   const resolveCarouselMetadataKeys = useCallback((cfg) => {
     const entitiesCarousel = cfg?.entities?.carousel;
@@ -558,7 +584,7 @@ export default function DocumentEditor({
     if (!doc || !isSpreadsheetBackedMode(doc.mode)) return;
     if (typeof canonicalValue !== 'string' || !canonicalValue.trim()) return;
 
-    setContentSpreadsheet((prevValue) => (prevValue === canonicalValue ? prevValue : canonicalValue));
+    setContentSpreadsheet(canonicalValue);
     setHasUnsavedChanges(true);
     setIsSpreadsheetDirty(true);
 
@@ -573,7 +599,7 @@ export default function DocumentEditor({
     } catch (err) {
       console.error(err);
     }
-  }, [doc, apiCall, autoSaveSpreadsheetContent]);
+  }, [doc, apiCall, autoSaveSpreadsheetContent, setContentSpreadsheet]);
 
   const runSpannotatorToolMutation = async (toolKey) => {
     if (!doc || !contentSpreadsheet.trim()) {
@@ -1251,7 +1277,7 @@ export default function DocumentEditor({
         if (!refreshedDoc?.validation) return;
 
         setDoc((prev) => {
-          if (!prev) return prev;
+          if (!prev || prev.id !== docId) return prev;
           return {
             ...prev,
             validation: refreshedDoc.validation
@@ -1296,6 +1322,18 @@ export default function DocumentEditor({
       cancelled = true;
     };
   }, [doc?.id, doc?.mode, apiCall]);
+
+  useEffect(() => {
+    if (!doc?.id || doc.id !== docId || doc.id !== contentsLoadedFor || doc.mode !== 'rstweb' || isSpreadsheetDirty || isSpreadsheetSaving
+        || doc.validation?.status !== 'ready' || isRstValidationCurrent(doc.validation, lastModifiedAt, false)) return undefined;
+    let cancelled = false;
+    apiCall(`/documents/${doc.id}/validate`, 'POST').then((response) => {
+      if (!cancelled && response?.validation) {
+        setDoc((prev) => (prev?.id === doc.id ? { ...prev, validation: response.validation } : prev));
+      }
+    }).catch((err) => console.error('Failed to refresh RST validation:', err));
+    return () => { cancelled = true; };
+  }, [doc?.id, doc?.mode, doc?.validation, docId, contentsLoadedFor, lastModifiedAt, isSpreadsheetDirty, isSpreadsheetSaving, apiCall]);
 
   // Derived State Pattern: Updating last ready validation directly during render avoids the useEffect flash completely.
   if (doc?.validation !== prevValidation) {
@@ -1477,7 +1515,8 @@ export default function DocumentEditor({
               <RstWeb
                 value={contentSpreadsheet}
                 config={rstwebConfig}
-                validation={doc.validation}
+                validation={isRstValidationCurrent(doc.validation, lastModifiedAt, isSpreadsheetDirty || isSpreadsheetSaving) ? doc.validation : null}
+                user={user}
                 onChange={handleSpreadsheetContentChange}
               />
             </div>

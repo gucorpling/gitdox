@@ -1,4 +1,5 @@
 fastapi
+lxml
 openpyxl
 pydantic
 python-multipart

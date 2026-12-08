@@ -11,6 +11,8 @@ import {
   normalizeAllowedCorporaPattern
 } from '../appShared';
 
+const RST_CHECK_KEYS = ['empty_hierarchy', 'multiple_flat', 'missing_hierarchy', 'single_multinuc'];
+
 const buildDefaultAllowedEditors = (editorOptions = []) => {
   const configuredModes = Array.isArray(editorOptions) && editorOptions.length > 0
     ? editorOptions.map((option) => String(option?.mode || option?.key || '').trim().toLowerCase()).filter(Boolean)
@@ -633,8 +635,8 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
           alert(`Import rejected. Error on line ${i+1}: Operator '${op}' is only allowed in 'xml' domain.`);
           e.target.value = null; return;
        }
-       if (domRaw === 'rst' && (op !== '!exists' || !['empty_hierarchy', 'multiple_flat', 'single_multinuc'].includes(key))) {
-          alert(`Import rejected. Error on line ${i+1}: 'rst' rules need operator '!exists' and a key of empty_hierarchy, multiple_flat or single_multinuc.`);
+       if (domRaw === 'rst' && (op !== '!exists' || !RST_CHECK_KEYS.includes(key))) {
+          alert(`Import rejected. Error on line ${i+1}: 'rst' rules need operator '!exists' and one of these keys: ${RST_CHECK_KEYS.join(', ')}.`);
           e.target.value = null; return;
        }
        if (!key) {
@@ -1938,9 +1940,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                       <label className="block text-slate-600 mb-1">Key</label>
                       <input required list={validationForm.domain === 'rst' ? 'rst-check-keys' : undefined} className="w-full border p-2 rounded" placeholder={validationForm.domain === 'rst' ? 'RST check name' : 'Targeted key'} value={validationForm.key} onChange={e => setValidationForm({ ...validationForm, key: e.target.value })} />
                       <datalist id="rst-check-keys">
-                        <option value="empty_hierarchy" />
-                        <option value="multiple_flat" />
-                        <option value="single_multinuc" />
+                        {RST_CHECK_KEYS.map((key) => <option key={key} value={key} />)}
                       </datalist>
                     </div>
                     <div>

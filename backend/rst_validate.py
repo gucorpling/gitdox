@@ -8,19 +8,32 @@ The graph is defined by the ids and parents only, as in the widget. Ids are read
 after a Segmenter edit simply leave the affected EDUs out of the graph until the RST editor rewrites them.
 
 Checks (rule key; rule operator is always "!exists", i.e. the pathology must not occur), ported from legacy rstWeb:
-  empty_hierarchy   a span with a single span child, a span with a single multinuc child without satellites,
+  empty_hierarchy   a span with a single span child, a span with a multinuc nucleus and no satellites (neither on the
+                    span nor on the multinuc itself),
                     an EDU related to a span by "span" with no satellites of its own
   multiple_flat     a span or EDU with two or more satellites (non-"span" relation children) - too little hierarchy
+  missing_hierarchy a node with an RST child whose parent is not a span joined by a "span" relation
   single_multinuc   a multinuc with exactly one multinuc-relation child
 """
 
 from collections import defaultdict
+import logging
 from typing import Dict, List, Optional, Tuple
 
-RST_CHECKS = ("empty_hierarchy", "multiple_flat", "single_multinuc")
+RST_CHECKS = ("empty_hierarchy", "multiple_flat", "missing_hierarchy", "single_multinuc")
 
 _DEFAULT_COLUMNS = {"edu": "edu", "node": "node"}
 _RESERVED_RELATIONS = {"span", "multinuc"}
+_LOGGER = logging.getLogger(__name__)
+
+
+def _last_cells(cells):
+    by_coord = {}
+    for cell in cells:
+        if cell.coord in by_coord:
+            _LOGGER.warning("Duplicate spreadsheet cell coordinate %s; using the last definition", cell.coord)
+        by_coord[cell.coord] = cell
+    return by_coord.values()
 
 
 def _to_list(value) -> List[str]:
@@ -64,7 +77,7 @@ class RstGraph:
         # so that ids reported in violations are the ones shown in the editor even when the cells are stale
         edu_raw = []
         edu_cols = sheet.headers.get(_column_name(rst_config, "edu"), [])
-        for cell in (sheet.columns.get(edu_cols[0], []) if edu_cols else []):
+        for cell in _last_cells(sheet.columns.get(edu_cols[0], []) if edu_cols else []):
             parts = cell.value.strip().split(":")
             relname = parts[1] if len(parts) > 1 else ""
             parent = _int_or_none(parts[2]) if len(parts) > 2 else None
@@ -73,7 +86,7 @@ class RstGraph:
 
         group_raw = []
         for col in sheet.headers.get(_column_name(rst_config, "node"), []):
-            for cell in sheet.columns.get(col, []):
+            for cell in _last_cells(sheet.columns.get(col, [])):
                 parts = cell.value.strip().split(":")
                 old_id = _int_or_none(parts[0])
                 if old_id is None or len(parts) < 2 or parts[1] not in ("span", "multinuc"):
@@ -121,12 +134,13 @@ def _empty_hierarchy(graph: RstGraph) -> List[_Node]:
     for node in graph.ordered():
         kids = graph.children[node.id]
         if node.kind == "span":
+            has_satellite = any(graph.relation_type(child.relname) == "rst" for child in kids)
             for child in kids:
                 if child.kind == "span" and child.relname == "span" and len(graph.children[child.id]) == 1:
                     flagged[child.id] = child
-                elif child.kind == "multinuc" and child.relname == "span":
-                    if not any(graph.relation_type(g.relname) == "rst" for g in graph.children[child.id]):
-                        flagged[child.id] = child
+                elif (child.kind == "multinuc" and child.relname == "span" and not has_satellite
+                      and not any(graph.relation_type(c.relname) == "rst" for c in graph.children[child.id])):
+                    flagged[child.id] = child
         if node.kind == "edu" and node.relname == "span" and node.id in graph.attached and not kids:
             flagged[node.id] = node
     return list(flagged.values())
@@ -136,6 +150,15 @@ def _multiple_flat(graph: RstGraph) -> List[_Node]:
     return [
         node for node in graph.ordered()
         if node.kind != "multinuc" and sum(1 for c in graph.children[node.id] if c.relname != "span") > 1
+    ]
+
+
+def _missing_hierarchy(graph: RstGraph) -> List[_Node]:
+    return [
+        node for node in graph.ordered()
+        if node.parent is not None
+        and (graph.nodes[node.parent].kind != "span" or node.relname != "span")
+        and any(graph.relation_type(child.relname) == "rst" for child in graph.children[node.id])
     ]
 
 
@@ -150,6 +173,7 @@ def _single_multinuc(graph: RstGraph) -> List[_Node]:
 _CHECKS = {
     "empty_hierarchy": _empty_hierarchy,
     "multiple_flat": _multiple_flat,
+    "missing_hierarchy": _missing_hierarchy,
     "single_multinuc": _single_multinuc,
 }
 

@@ -1,9 +1,12 @@
 import re
+import logging
 from collections import defaultdict
 from typing import Dict, List, Optional, Set, Union, Tuple, Match, Iterable
 
 from run_xsd import validate_xml_string
 from rst_validate import validate_rst
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class Cell:
@@ -142,6 +145,7 @@ class SpreadsheetValidator(BaseValidator):
         Also builds a fast O(1) row-lookup map resolving rowspans.
         """
         max_seen_row = 1
+        header_values = {}
 
         for line in sc_string.splitlines():
             # Capture sheet dimensions (e.g. sheet:c:6:r:8:tvf:2)
@@ -196,6 +200,13 @@ class SpreadsheetValidator(BaseValidator):
 
             # Row 1 determines our validation keys; duplicate headers are allowed.
             if row == 1:
+                if col in header_values:
+                    old_value = header_values[col]
+                    self.headers[old_value].remove(col)
+                    if not self.headers[old_value]:
+                        del self.headers[old_value]
+                    _LOGGER.warning("Duplicate spreadsheet header coordinate %s; using the last definition", coord)
+                header_values[col] = value
                 self.headers.setdefault(value, []).append(col)
             else:
                 self.columns[col].append(cell)

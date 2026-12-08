@@ -70,11 +70,14 @@ export function reorderSocialCalcColumns(socialCalcData, preferredOrder) {
     // 1. Separate metadata from cells and extract the grid
     const metadataPre = [];
     const metadataPost = [];
-    const cells = [];
+    const cellsByCoord = new Map();
+    const duplicateCoords = new Set();
+    const seenCoords = new Set();
     let state = 'PRE';
     let maxRow = 0;
 
     const colHeaders = {}; // colIndex -> header string
+    const headerPayloads = {};
     const headerStyles = {}; // header string -> cell payload (to recreate headers)
 
     lines.forEach(line => {
@@ -99,6 +102,8 @@ export function reorderSocialCalcColumns(socialCalcData, preferredOrder) {
                 const match = coord.match(/^([A-Z]+)(\d+)$/);
 
                 if (match) {
+                    if (seenCoords.has(coord)) duplicateCoords.add(coord);
+                    seenCoords.add(coord);
                     const c = colToInt(match[1]);
                     const r = parseInt(match[2], 10) - 1;
                     maxRow = Math.max(maxRow, r);
@@ -114,11 +119,9 @@ export function reorderSocialCalcColumns(socialCalcData, preferredOrder) {
                             headerText = parts[tIdx + 1].replace(/\\c/g, ':').replace(/\\n/g, '\n');
                         }
                         colHeaders[c] = headerText;
-                        if (!headerStyles[headerText]) {
-                            headerStyles[headerText] = payload;
-                        }
+                        headerPayloads[c] = payload;
                     } else {
-                        cells.push({ r, c, rowspan, payload });
+                        cellsByCoord.set(coord, { r, c, rowspan, payload });
                     }
                 }
             } else if (cleanLine.startsWith('sheet:') || cleanLine.startsWith('--SocialCalc') || cleanLine.startsWith('font:') || cleanLine.startsWith('valueformat:')) {
@@ -129,6 +132,11 @@ export function reorderSocialCalcColumns(socialCalcData, preferredOrder) {
             metadataPost.push(cleanLine);
         }
     });
+
+    if (duplicateCoords.size) {
+        console.warn(`Duplicate spreadsheet cell coordinates; using the last definition: ${[...duplicateCoords].join(', ')}`);
+    }
+    const cells = [...cellsByCoord.values()];
 
     // Fallback for any cells in a column that somehow missed a row 0 header
     cells.forEach(cell => {
@@ -144,6 +152,7 @@ export function reorderSocialCalcColumns(socialCalcData, preferredOrder) {
 
     Object.keys(colHeaders).sort((a, b) => a - b).forEach(c => {
         const h = colHeaders[c];
+        if (!headerStyles[h]) headerStyles[h] = headerPayloads[c];
         if (!originalHeaderOrder.includes(h)) {
             originalHeaderOrder.push(h);
         }

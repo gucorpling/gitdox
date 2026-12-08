@@ -7,11 +7,12 @@ import { createPortal } from 'react-dom';
 import { Undo2, Redo2, Highlighter, EyeOff, Upload, Download } from 'lucide-react';
 import { parseSocialCalc, serializeSocialCalc, withWords } from './rstweb/rst-io';
 import { parseRs4, serializeRs4, fitRs4Import } from './rstweb/rs4';
-import { normalizeRstConfig } from './rstweb/rst-config';
+import { normalizeRstConfig, relationLabel, relationStyle } from './rstweb/rst-config';
 import { computeLayout } from './rstweb/rst-model';
 import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex } from './rstweb/rst-edges';
 import { createEdgeLayer } from './rstweb/edge-layer';
-import { createRstState, makeRstReducer, canUndo, canRedo } from './rstweb/rst-state';
+import { createRstState, makeRstReducer, canUndo, canRedo, synchronizeRstState } from './rstweb/rst-state';
+import { rstValidationByNode } from './rstweb/rst-validation';
 import SignalDrawer from './rstweb/SignalDrawer';
 import './rstweb/rstweb.css';
 
@@ -72,9 +73,11 @@ const signalsOf = (signals, edge) => signals.filter((s) => s.source === edge.sou
 function EdgeLabel({ edge, cfg, signals, dispatch, active, onSignals, onHover }) {
   const secondary = edge.kind === 'secedge';
   const options = relationOptions(cfg, edge.kind);
-  if (edge.relname && !options.some((o) => o.value === edge.relname)) options.push({ value: edge.relname, label: edge.relname });
+  if (edge.relname && !options.some((o) => o.value === edge.relname)) options.push({ value: edge.relname, label: relationLabel(cfg, edge.relname) });
   const signalCount = signalsOf(signals, edge).length;
   const signalsEnabled = cfg.signalUi;
+  const { color, backgroundColor } = relationStyle(cfg, edge.relname, secondary);
+  // Firefox uses the select's background color for its native popup; an image colors only the closed control.
 
   return (
     <div
@@ -95,7 +98,7 @@ function EdgeLabel({ edge, cfg, signals, dispatch, active, onSignals, onHover })
       <select
         className="rst_rel"
         value={edge.relname ?? ''}
-        style={secondary ? { color: 'blue', width: 50, height: 18 } : undefined}
+        style={{ color, backgroundImage: `linear-gradient(${backgroundColor}, ${backgroundColor})`, ...(secondary ? { width: 50, height: 18 } : {}) }}
         onChange={(e) => dispatch(secondary
           ? { type: 'setSecedgeRelation', source: edge.source, target: edge.target, relname: e.target.value }
           : { type: 'setRelation', id: edge.source, relname: e.target.value })}
@@ -114,12 +117,11 @@ const buildParsed = (value, config) => {
   }
 };
 
-export default function RstWeb({ value, config, onChange, validation, className = '' }) {
+export default function RstWeb({ value, config, onChange, validation, user, className = '' }) {
   const cfg = useMemo(() => normalizeRstConfig(config), [config]);
-  // Ids of nodes the backend's rst-domain validations flagged (lags edits slightly: validation is async)
-  const invalid = useMemo(() => new Set(
-    (validation?.results || []).filter((r) => r?.domain === 'rst').flatMap((r) => r.nodes || [])
-  ), [validation]);
+  const canUseRs4 = (user?.adminlevel ?? 0) >= 2;
+  // Backend validation results lag edits slightly because validation is async.
+  const invalid = useMemo(() => rstValidationByNode(validation), [validation]);
   const reducer = useMemo(() => makeRstReducer(cfg), [cfg]);
   const { parsed, error } = useMemo(() => buildParsed(value, config), [value, config]);
 
@@ -138,9 +140,9 @@ export default function RstWeb({ value, config, onChange, validation, className 
       setState({ ...next, source: current.source });
       return;
     }
-    const serialized = serializeSocialCalc(parsed.sheet, next.present, config);
-    setState({ ...next, source: serialized });
-    onChange?.(serialized);
+    const synchronized = synchronizeRstState(next, parsed.sheet, config);
+    setState(synchronized.state);
+    onChange?.(synchronized.value);
   }, [reducer, current, parsed, config, onChange]);
 
   const model = current.present;
@@ -317,10 +319,12 @@ export default function RstWeb({ value, config, onChange, validation, className 
   // rs4 import / export: a modal with a text area to paste into or copy from
   const [rs4Dialog, setRs4Dialog] = useState(null); // { kind: 'import' | 'export', text, message }
   const openExport = () => {
+    if (!canUseRs4) return;
     const text = serializeRs4(model, parsed.sheet.tokens.map((t) => t.text), { relations: cfg.relations, signalTypes: cfg.signalTypes });
     setRs4Dialog({ kind: 'export', text, message: '' });
   };
   const applyImport = () => {
+    if (!canUseRs4) return;
     let imported;
     try {
       imported = parseRs4(rs4Dialog.text);
@@ -336,21 +340,22 @@ export default function RstWeb({ value, config, onChange, validation, className 
     if (!docWords.some((w) => w.trim())) {
       const filled = withWords(value, imported.words, config);
       const filledParsed = parseSocialCalc(filled, config);
-      const { error: problem, model: fitted } = fitRs4Import(imported, filledParsed.sheet.tokens.map((t) => t.text), filledParsed.model, { adoptEdus: true });
+      const { error: problem, model: fitted, warnings = [] } = fitRs4Import(imported, filledParsed.sheet.tokens.map((t) => t.text), filledParsed.model, { adoptEdus: true, config: cfg });
       if (problem) {
         setRs4Dialog((d) => ({ ...d, message: `Cannot import: ${problem}` }));
         return;
       }
       onChange?.(serializeSocialCalc(filledParsed.sheet, fitted, config));
       setRs4Dialog(null);
+      if (warnings.length) window.alert(warnings.join('\n'));
       return;
     }
-    let result = fitRs4Import(imported, docWords, model, { adoptEdus: model.edus.length === 0 });
+    let result = fitRs4Import(imported, docWords, model, { adoptEdus: model.edus.length === 0, config: cfg });
     if (result.conflict && window.confirm(
       `${result.error}\n\nThe EDU segmentation of the document differs from the one in the rs4 file. ` +
       'Overwrite the document\'s EDUs with those of the rs4 file?'
     )) {
-      result = fitRs4Import(imported, docWords, model, { adoptEdus: true });
+      result = fitRs4Import(imported, docWords, model, { adoptEdus: true, config: cfg });
     }
     if (result.error) {
       setRs4Dialog((d) => ({ ...d, message: `Cannot import: ${result.error}${result.conflict ? ' Segment the document first, using the same EDUs.' : ''}` }));
@@ -358,6 +363,7 @@ export default function RstWeb({ value, config, onChange, validation, className 
     }
     dispatch({ type: 'replace', model: result.model });
     setRs4Dialog(null);
+    if (result.warnings?.length) window.alert(result.warnings.join('\n'));
   };
 
   const onKeyDown = (e) => {
@@ -381,8 +387,8 @@ export default function RstWeb({ value, config, onChange, validation, className 
   const { sheet } = parsed;
   const hasWords = sheet.tokens.some((t) => t.text.trim());
   const notice = !hasWords
-    ? `No words found in column "${cfg.words}". You can import an rs4 file to start from its text, EDUs and analysis.`
-    : (!model.edus.length ? 'No EDU segmentation found. Segment the text into EDUs first, or import an rs4 file.' : null);
+    ? `No words found in column "${cfg.words}".${canUseRs4 ? ' You can import an rs4 file to start from its text, EDUs and analysis.' : ''}`
+    : (!model.edus.length ? `No EDU segmentation found. Segment the text into EDUs first${canUseRs4 ? ', or import an rs4 file' : ''}.` : null);
   const { nodes } = layout;
 
   return (
@@ -395,8 +401,12 @@ export default function RstWeb({ value, config, onChange, validation, className 
             {showAll ? <EyeOff size={14} /> : <Highlighter size={14} />} {showAll ? 'Hide Signal Tokens' : 'Show All Signal Tokens'}
           </button>
         )}
-        <button type="button" disabled={drawerOpen || notice !== null} onClick={openExport} title="Show the analysis as rstWeb .rs4 XML to copy"><Upload size={14} /> Export rs4</button>
-        <button type="button" disabled={drawerOpen} onClick={() => setRs4Dialog({ kind: 'import', text: '', message: '' })} title="Replace the analysis with pasted .rs4 XML for the same text and EDUs"><Download size={14} /> Import rs4</button>
+        {canUseRs4 && (
+          <>
+            <button type="button" disabled={drawerOpen || notice !== null} onClick={openExport} title="Show the analysis as rstWeb .rs4 XML to copy"><Upload size={14} /> Export rs4</button>
+            <button type="button" disabled={drawerOpen} onClick={() => setRs4Dialog({ kind: 'import', text: '', message: '' })} title="Replace the analysis with pasted .rs4 XML for the same text and EDUs"><Download size={14} /> Import rs4</button>
+          </>
+        )}
         {current.error && (
           <span className="rstweb-message" role="alert">
             {current.error} <button type="button" onClick={() => dispatch({ type: 'clearError' })}>OK</button>
@@ -413,7 +423,7 @@ export default function RstWeb({ value, config, onChange, validation, className 
             {model.edus.map((edu) => {
               const box = nodes.get(edu.id);
               return (
-                <div key={`edu${edu.id}`} data-rst-node={edu.id} className={`edu${drawerOpen ? ' edu--clickable' : ''}${invalid.has(edu.id) ? ' rstweb-invalid' : ''}`} style={{ left: box.x, top: box.y, width: box.width }}>
+                <div key={`edu${edu.id}`} data-rst-node={edu.id} className={`edu${drawerOpen ? ' edu--clickable' : ''}${invalid.has(edu.id) ? ' rstweb-invalid' : ''}`} title={invalid.get(edu.id) || undefined} style={{ left: box.x, top: box.y, width: box.width }}>
                   <div className="whisker" style={{ width: box.width }} />
                   <div className="edu_num_cont"><NodeButtons id={edu.id} label={`\u00a0${edu.id}\u00a0`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} /></div>
                   {sheet.tokens.slice(edu.start, edu.end).map((token, i) => (
@@ -427,16 +437,21 @@ export default function RstWeb({ value, config, onChange, validation, className 
             {model.groups.map((group) => {
               const box = nodes.get(group.id);
               return (
-                <React.Fragment key={`group${group.id}`}>
-                  <div className={`group${invalid.has(group.id) ? ' rstweb-invalid' : ''}`} style={{ left: box.x, width: box.width, top: box.y, zIndex: 1 }}>
-                    <div className="whisker" />
-                  </div>
-                  <div data-rst-node={group.id} className="num_cont" style={{ position: 'absolute', left: box.anchorX, top: box.anchorY, zIndex: box.z }}>
-                    <NodeButtons id={group.id} label={`${box.left}-${box.right}`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} />
-                  </div>
-                </React.Fragment>
+                <div key={`group${group.id}`} className="group" style={{ left: box.x, width: box.width, top: box.y, zIndex: 1 }}>
+                  <div className="whisker" />
+                </div>
               );
             })}
+            <div className="rstweb-group-controls">
+              {model.groups.map((group) => {
+                const box = nodes.get(group.id);
+                return (
+                  <div key={`group-control${group.id}`} data-rst-node={group.id} className={`num_cont${invalid.has(group.id) ? ' rstweb-invalid' : ''}`} title={invalid.get(group.id) || undefined} style={{ position: 'absolute', left: box.anchorX, top: box.anchorY, zIndex: box.z }}>
+                    <NodeButtons id={group.id} label={`${box.left}-${box.right}`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} />
+                  </div>
+                );
+              })}
+            </div>
             {edges.map((edge) => overlays.has(edge.key) && createPortal(
               <EdgeLabel
                 edge={edge}
@@ -461,7 +476,7 @@ export default function RstWeb({ value, config, onChange, validation, className 
         </div>
         </>}
       </div>
-      {rs4Dialog && (
+      {canUseRs4 && rs4Dialog && (
         <div className="rstweb-modal-backdrop" onMouseDown={() => setRs4Dialog(null)}>
           <div className="rstweb-modal" onMouseDown={(e) => e.stopPropagation()}>
             <div className="rstweb-modal-title">{rs4Dialog.kind === 'import' ? 'Import rs4' : 'Export rs4'}</div>

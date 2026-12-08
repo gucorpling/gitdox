@@ -22,10 +22,10 @@
  * Surplus columns of a repeated name that end up empty are deleted when writing (the first one is kept once present).
  * The tree is defined entirely by the ids and parents in the cells: rowspans and node column order are only for
  * readability and are ignored when reading. EDU boundaries (owned by the Segmenter) are the cell starts of the
- * edu column; on reading, EDUs are renumbered by position and all references remapped, so segmentation edits
- * that split or merge EDUs leave a consistent tree. When an EDU is split the earlier part keeps the old EDU (id,
- * parent, relation) and the later part becomes a new unattached root. References to vanished EDUs are dropped
- * with a warning. A word token is one cell of the words column (merged cells count once), as in the Segmenter.
+ * edu column. Segmenter updates the tree on each EDU edit: a split keeps the left EDU and makes the right one a
+ * root; a merge removes the right EDU, prunes invalid ancestor groups, and updates all surviving references.
+ * On reading, EDUs are renumbered by position and references remapped; missing references produce warnings.
+ * A word token is one cell of the words column (merged cells count once), as in the Segmenter.
  */
 
 import { CELL_RE, HEADER_FORMAT, escapeSC, unescapeSC, colToIndex, indexToCol } from '../segmenter/segmenter-io.js';
@@ -46,7 +46,6 @@ const parseCell = (rest) => {
 export function readSheet(scString, cfg) {
   const rawLines = String(scString || '').split(/\r?\n/);
   const cells = {};
-  const headers = [];
   let maxRow = 1;
   let maxCol = 0;
 
@@ -59,7 +58,6 @@ export function readSheet(scString, cfg) {
       maxCol = Math.max(maxCol, colToIndex(col));
       const cell = parseCell(rest);
       (cells[r] ||= {})[col] = cell;
-      if (r === 1 && cell.text) headers.push({ col, name: cell.text });
       return;
     }
     const sheet = line.match(/^sheet:c:(\d+):r:(\d+)/);
@@ -68,7 +66,10 @@ export function readSheet(scString, cfg) {
       maxRow = Math.max(maxRow, parseInt(sheet[2], 10));
     }
   });
-  headers.sort((a, b) => colToIndex(a.col) - colToIndex(b.col));
+  const headers = Object.entries(cells[1] || {})
+    .filter(([, cell]) => cell.text)
+    .map(([col, cell]) => ({ col, name: cell.text }))
+    .sort((a, b) => colToIndex(a.col) - colToIndex(b.col));
   const colsNamed = (name) => headers.filter((h) => h.name === name).map((h) => h.col);
 
   const wordCol = colsNamed(cfg.words)[0];
@@ -324,8 +325,11 @@ export function serializeSocialCalc(sheet, model, config) {
   const columns = packGroups(model, extents);
   const written = new Set([...model.edus.map((e) => e.id), ...columns.flat().map((g) => g.id)]);
 
-  const secedges = model.secedges.filter((e) => written.has(e.source) && written.has(e.target));
-  const signals = model.signals.filter((s) => written.has(s.source) && (s.target === undefined || secedges.some((e) => e.source === s.source && e.target === s.target)));
+  // A switched-off layer has no column (cfg name is ''), so nothing of it may be written
+  const secedges = cfg.useSecedge ? model.secedges.filter((e) => written.has(e.source) && written.has(e.target)) : [];
+  const signals = cfg.useSignals
+    ? model.signals.filter((s) => written.has(s.source) && (s.target === undefined || secedges.some((e) => e.source === s.source && e.target === s.target)))
+    : [];
 
   // Entries of the same kind that start on the same row go to successive columns, one entry per cell
   const placeBySlot = (entries) => {
