@@ -1,0 +1,48 @@
+socialcalc:version:1.0
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=SocialCalcSpreadsheetControlSave
+--SocialCalcSpreadsheetControlSave
+Content-type: text/plain; charset=UTF-8
+
+# SocialCalc Spreadsheet Control Save
+version:1.0
+part:sheet
+part:edit
+part:audit
+--SocialCalcSpreadsheetControlSave
+Content-type: text/plain; charset=UTF-8
+
+version:1.5
+cell:A1:t:tok:f:2:bgcolor:#f3f4f6
+cell:B1:t:entity:f:2:bgcolor:#f3f4f6
+cell:C1:t:entity:f:2:bgcolor:#f3f4f6
+cell:D1:t:sent:f:2:bgcolor:#f3f4f6
+cell:E1:t:chapter:f:2:bgcolor:#f3f4f6
+cell:A2:t:My:f:1:tvf:1
+cell:B2:t:abstract:f:1:tvf:1:rowspan:3
+cell:C2:t:person:f:1:tvf:1
+cell:D2:t:1:f:1:tvf:1:rowspan:4
+cell:E2:t:1:f:1:tvf:1:rowspan:7
+cell:A3:t:simple:f:1:tvf:1
+cell:A4:t:example:f:1:tvf:1
+cell:A5:t:.:f:1:tvf:1
+cell:A6:t:Sentence:f:1:tvf:1
+cell:B6:t:abstract:f:1:tvf:1:rowspan:2
+cell:D6:t:2:f:1:tvf:1:rowspan:3
+cell:A7:t:2:f:1:tvf:1
+cell:A8:t:.:f:1:tvf:1
+sheet:c:5:r:8:tvf:2
+font:1:* * Antinoou
+font:2:normal bold * *
+valueformat:1:text-plain
+--SocialCalcSpreadsheetControlSave
+Content-type: text/plain; charset=UTF-8
+
+version:1.0
+rowpane:0:1:1
+colpane:0:1:1
+ecell:A1
+--SocialCalcSpreadsheetControlSave
+Content-type: text/plain; charset=UTF-8
+
+--SocialCalcSpreadsheetControlSave--
