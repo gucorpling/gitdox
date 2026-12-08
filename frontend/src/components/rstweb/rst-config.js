@@ -45,12 +45,23 @@ export function normalizeRstConfig(config) {
     defaultRst: chosen('default_rst', relations.rst) ?? 'elaboration-additional',
     defaultMultinuc: chosen('default_multinuc', relations.multinuc) ?? 'joint-other',
     signalTypes,
-    // Optional short names shown in the relation dropdowns, e.g. { "elaboration-additional": "elab.-additional" }
-    labels: Object.fromEntries(Object.entries(config?.relation_labels || {}).map(([k, v]) => [k, String(v)]))
+    // Entries can be a short name or [short name, font color, background color]
+    labels: Object.fromEntries(Object.entries(config?.relation_labels || {}).map(([name, value]) => {
+      const [label, color, backgroundColor] = Array.isArray(value) ? value : [value];
+      return [name, {
+        label: label == null ? name : String(label),
+        color: typeof color === 'string' && color ? color : undefined,
+        backgroundColor: typeof backgroundColor === 'string' && backgroundColor ? backgroundColor : 'white'
+      }];
+    }))
   };
 }
 
-export const relationLabel = (cfg, name) => cfg.labels[name] ?? name;
+export const relationLabel = (cfg, name) => cfg.labels[name]?.label ?? name;
+export const relationStyle = (cfg, name, secondary = false) => ({
+  color: cfg.labels[name]?.color ?? (secondary ? 'blue' : 'red'),
+  backgroundColor: cfg.labels[name]?.backgroundColor ?? 'white'
+});
 
 /** 'multinuc' if the relation is a multinuclear one in the inventory, otherwise 'rst' */
 export const relationType = (cfg, name) => (cfg.relations.multinuc.includes(name) ? 'multinuc' : 'rst');
@@ -69,6 +80,7 @@ export function checkSegmenterConflict(rstConfig, segmenterConfig) {
   const entries = Array.isArray(raw) ? raw.flatMap((item) => Object.entries(item || {})) : Object.entries(raw || {});
   const layer = entries.find(([name]) => name.trim() === edu);
   if (!layer) return null;
+  if (Array.isArray(layer[1]) && layer[1][3] === false) return null;
   const style = Array.isArray(layer[1]) ? layer[1][2] : undefined;
   if (style === undefined || style === null || style === 'words' || style === 'sequential') {
     return `Configuration error: segmenter layer "${edu}" is also the EDU column of rstweb, whose cells hold RST node ids and relations. ` +

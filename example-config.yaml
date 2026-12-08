@@ -66,6 +66,7 @@ entities:
         bridgetype: [nobridge, comparison-relative, comparison-sense, comparison-time, entity-associative, entity-meronymy, entity-property, entity-resultative, set-member, set-subset, set-span-interval, other]
         show_coarse: true
         coarse_separator: '-'
+        # anaphor_is_first_in: coref  # On edge creation, each later endpoint must be first in this group; group 0 is unrestricted.
   first_mentions: true  # Whether to show the "Highlight First Mentions" button for bridging and anaphora resolution in the entities view (only makes sense if you have coreference annotations)
   font: "Times New Roman"
   guess_identities: true  # Whether to show the "Guess Identities" button in the Named Entity Linking interface
@@ -121,10 +122,13 @@ segmenter:  # Discourse unit / sentence segmentation editor
   word_spacing: 0  # Horizontal gap between words, in pixels or a CSS length
   nesting: true  # true: layers must nest in declaration order (big to small, violations raise an error), only the largest marker at a position is shown and adding a break also adds it to all smaller layers. false: layers are independent and all markers are shown
   words: "tok"  # Column header for column supplying the words to display (could be spans)
+  default_layer: "sentence"  # Initially selected layer; falls back to the first declared layer if missing
   layers:  # Column header names for segmentations to support, in nesting order from largest to smallest
-    paragraph: ["--","red","sequential"]  # name: ["sep", "color", "sequential/words"]  - sequential means span value content is auto-updating sequential numbers, words means the space-joined content of all covered words cells. Other values mean a default, fixed value to use, but values are not edited by the interface unless empty (in which case the default is inserted)
+    paragraph: ["--","red","sequential", true]  # name: ["sep", "color", "style", editable]; editable defaults to true. False displays the layer without allowing changes, even when selected as default.
     sentence: ["||", "blue","sequential"]
     edu: ["|", "green", ""]  # Shared with rstweb.edu: must use an empty default, since the cells also hold RST node ids and relations
+    # Style: sequential renumbers spans; words joins covered words; other values are defaults for empty cells.
+    # In nesting mode an edit is rejected if it would need to add a break to a display-only smaller layer.
 
 rstweb:  # RST / eRST discourse tree editor (reads EDUs from the segmenter's edu layer)
   words: "tok"  # Column header supplying the word tokens (could be spans)
@@ -141,7 +145,10 @@ rstweb:  # RST / eRST discourse tree editor (reads EDUs from the segmenter's edu
   relations:  # The single relation inventory of this project. The names "span" and "multinuc" are built into the format and cannot be used or changed; only the labels below are configurable
     rst: [adversative-antithesis, adversative-concession, attribution-negative, attribution-positive, causal-cause, causal-result, context-background, context-circumstance, contingency-condition, elaboration-additional, elaboration-attribute, evaluation-comment, explanation-evidence, explanation-justify, explanation-motivation, mode-manner, mode-means, organization-heading, organization-phatic, organization-preparation, purpose-attribute, purpose-goal, restatement-partial, topic-question, topic-solutionhood]
     multinuc: [adversative-contrast, joint-disjunction, joint-list, joint-other, joint-sequence, restatement-repetition, same-unit]
-  relation_labels:  # Optional short names shown in the relation dropdowns (the full name is used if absent)
+  relation_labels:  # Optional display names; missing entries use the full relation name
+    # Entries may also be [display name, font color, background color], e.g. ["antithesis", "red", "rgb(23, 66, 116)"]
+    # Colors apply to the selected relation; dropdown options remain red on white.
+    # Defaults are red on white for primary edges and blue on white for secondary edges.
     adversative-antithesis: antithesis
     adversative-concession: concession
     adversative-contrast: contrast

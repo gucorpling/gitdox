@@ -28,8 +28,8 @@ const cellText = (rest) => {
 };
 
 /**
- * Normalizes config.layers, which may be a mapping {name: [sep, color, style]} (as in the YAML config)
- * or a list of single-key objects [{name: [sep, color, style]}].
+ * Normalizes config.layers, which may be a mapping {name: [sep, color, style, editable]}
+ * or a list of single-key objects [{name: [sep, color, style, editable]}].
  */
 export function normalizeLayers(config) {
   const raw = config?.layers;
@@ -42,7 +42,8 @@ export function normalizeLayers(config) {
       name: name.trim(),
       separator: spec[0] ?? '|',
       color: spec[1] ?? 'gray',
-      style: spec[2] === undefined || spec[2] === null ? 'sequential' : String(spec[2])
+      style: spec[2] === undefined || spec[2] === null ? 'sequential' : String(spec[2]),
+      editable: spec[3] !== false
     }));
 }
 
@@ -134,8 +135,8 @@ export function parseSocialCalc(scString, config) {
   if (isNesting(config)) {
     validateNesting(boundaries, layers, tokens, empty);
     // An unedited layer inherits the breaks of all larger layers, so later edits stay consistent
-    layers.forEach(({ name }, j) => {
-      if (!empty.has(name)) return;
+    layers.forEach(({ name, editable }, j) => {
+      if (!editable || !empty.has(name)) return;
       layers.slice(0, j).forEach((larger) => boundaries[larger.name].forEach((idx) => boundaries[name].add(idx)));
     });
   }
@@ -144,7 +145,7 @@ export function parseSocialCalc(scString, config) {
 
 export function serializeSocialCalc(parsedData, boundaries, config) {
   const { colByName, tokens, rawLines, layerValues } = parsedData;
-  const layers = normalizeLayers(config);
+  const layers = normalizeLayers(config).filter(({ editable }) => editable);
   const colMap = { ...colByName };
   let nextColIdx = parsedData.maxCol;
   const newHeaders = [];

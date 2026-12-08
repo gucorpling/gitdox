@@ -21,6 +21,10 @@
   font-weight: bold;
 }
 
+.layer-toggle-disabled {
+  cursor: default;
+}
+
 .canvas {
   background: white;
   padding: 20px;
