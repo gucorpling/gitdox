@@ -9,10 +9,17 @@
 import {
   attachNode, unlinkNode, insertParent, setRelation, addSecedge, removeSecedge, setSecedgeRelation, setSignals, removeSignalsAtToken
 } from './rst-model.js';
+import { parseSocialCalc, serializeSocialCalc } from './rst-io.js';
 
 const MAX_HISTORY = 200;
 
 export const createRstState = (model) => ({ present: model, past: [], future: [], error: null, lastAction: null });
+
+export function synchronizeRstState(state, sheet, config) {
+  const value = serializeSocialCalc(sheet, state.present, config);
+  const present = parseSocialCalc(value, config).model;
+  return { state: { ...state, present, source: value }, value };
+}
 
 const apply = (state, cfg, action) => {
   switch (action.type) {

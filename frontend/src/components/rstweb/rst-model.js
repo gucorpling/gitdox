@@ -57,15 +57,18 @@ export function multinucRelation(model, cfg, multinucId, excludeId = null) {
 
 /* ---------- Tree editing ---------- */
 
-/** Removes a group: its remaining children become roots, and secondary edges and signals pointing to it are dropped */
-function removeGroup(model, id) {
+/** Removes a node, detaching its children and removing signals for the relations that disappeared. */
+function removeNode(model, id) {
+  const detached = new Set(childrenOf(model, id).map((child) => child.id));
+  const detach = (node) => (node.parent === id ? { ...node, parent: null, relname: null } : node);
   const secedges = model.secedges.filter((e) => e.source !== id && e.target !== id);
   return {
     ...model,
-    edus: model.edus.map((e) => (e.parent === id ? { ...e, parent: null, relname: null } : e)),
-    groups: model.groups.filter((g) => g.id !== id).map((g) => (g.parent === id ? { ...g, parent: null, relname: null } : g)),
+    edus: model.edus.filter((e) => e.id !== id).map(detach),
+    groups: model.groups.filter((g) => g.id !== id).map(detach),
     secedges,
-    signals: model.signals.filter((s) => s.source !== id && s.target !== id)
+    signals: model.signals.filter((s) =>
+      s.source !== id && s.target !== id && !(s.target === undefined && detached.has(s.source)))
   };
 }
 
@@ -73,10 +76,10 @@ function removeGroup(model, id) {
  * After a node lost a child: a group without children, a span without a nucleus (span) child, or a multinuc without
  * a multinuc child is meaningless and is removed, which can cascade upwards. EDUs are never removed.
  */
-function pruneFrom(model, cfg, id) {
+function pruneFrom(model, cfg, id, stopId = null) {
   let current = model;
   let cur = id;
-  while (cur !== null && cur !== undefined) {
+  while (cur !== null && cur !== undefined && cur !== stopId) {
     const node = getNode(current, cur);
     if (!node || node.kind === 'edu') break;
     const kids = childrenOf(current, cur);
@@ -84,7 +87,7 @@ function pruneFrom(model, cfg, id) {
       || (node.kind === 'span' && !kids.some((k) => k.relname === 'span'))
       || (node.kind === 'multinuc' && !kids.some((k) => relTypeOf(cfg, k.relname) === 'multinuc'));
     if (!dead) break;
-    current = removeGroup(current, cur);
+    current = removeNode(current, cur);
     cur = node.parent;
   }
   return current;
@@ -94,7 +97,9 @@ function pruneFrom(model, cfg, id) {
 function relationForNewParent(model, cfg, node, parent) {
   if (parent.kind === 'multinuc') return multinucRelation(model, cfg, parent.id, node.id);
   const type = relTypeOf(cfg, node.relname);
-  if (parent.kind === 'span' && (type === 'span' || type === 'rst')) return node.relname;
+  if (parent.kind === 'span' && type === 'rst') return node.relname;
+  if (parent.kind === 'span' && type === 'span'
+      && !childrenOf(model, parent.id).some((child) => child.id !== node.id && child.relname === 'span')) return node.relname;
   if (parent.kind === 'edu' && type === 'rst') return node.relname;
   return cfg.defaultRst;
 }
@@ -110,11 +115,31 @@ export function attachNode(model, cfg, id, parentId = null) {
   }
   if (node.parent === parentId) return { model };
 
-  const relname = parent ? relationForNewParent(model, cfg, node, parent) : null;
-  return { model: pruneFrom(patchNode(model, id, { parent: parentId, relname }), cfg, node.parent) };
+  let next = patchNode(model, id, { parent: parentId, relname: parent ? node.relname : null });
+  if (parentId === null) {
+    next = { ...next, signals: next.signals.filter((s) => s.source !== id || s.target !== undefined) };
+  }
+  // Prune the old branch first, but retain the target so a moved nucleus can replace a pruned ancestor.
+  next = pruneFrom(next, cfg, node.parent, parentId);
+  if (parent) {
+    const replaced = parent.kind === 'span'
+      ? childrenOf(model, parent.id).find((child) => isAncestor(model, child.id, id) && !getNode(next, child.id))
+      : null;
+    const relationSource = replaced ? { ...node, relname: replaced.relname } : node;
+    next = patchNode(next, id, { relname: relationForNewParent(next, cfg, relationSource, parent) });
+  }
+  return { model: next };
 }
 
 export const unlinkNode = (model, cfg, id) => attachNode(model, cfg, id, null);
+
+/** Removes an EDU and prunes its former ancestors; callers adjust the surviving EDU's extent and node ids. */
+export function removeEdu(model, cfg, id) {
+  if (!model.edus.some((e) => e.id === id)) return fail(model, `EDU ${id} does not exist`);
+  const result = unlinkNode(model, cfg, id);
+  if (result.error) return result;
+  return { model: removeNode(result.model, id) };
+}
 
 /** Inserts a new span or multinuc group between a node and its parent; the group takes over the node's relation */
 export function insertParent(model, cfg, id, kind) {
@@ -135,6 +160,9 @@ export function setRelation(model, cfg, id, relname) {
   const type = relTypeOf(cfg, relname);
   if (!relname) return fail(model, 'A relation name is required');
   if (type === 'span' && parent.kind !== 'span') return fail(model, 'Only children of a span can have the relation "span"');
+  if (type === 'span' && childrenOf(model, parent.id).some((child) => child.id !== id && child.relname === 'span')) {
+    return fail(model, 'A span can have only one span child');
+  }
   if (type === 'multinuc' && parent.kind !== 'multinuc') return fail(model, 'Multinuclear relations are only possible below a multinuc');
   if (node.relname === relname) return { model };
 
@@ -310,7 +338,7 @@ export function computeLayout(model, cfg) {
       x: n.left * LAYOUT.columnWidth - LAYOUT.columnWidth,
       y,
       width: n.kind === 'edu' ? LAYOUT.eduWidth : width(n),
-      z: 200 - (n.right - n.left),
+      z: model.edus.length - (n.right - n.left),
       anchorX: Math.trunc(3 + n.left * 100 - 100 - 39 + anchor * width(n)),
       anchorY: y + 4
     });

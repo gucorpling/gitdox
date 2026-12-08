@@ -123,12 +123,22 @@
 
 .rstweb-root .num_id:hover { cursor: move; }
 
+/* Keep all span controls above the graph but below edge labels, regardless of graph size. */
+.rstweb-root .rstweb-group-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .rstweb-root .num_cont {
   position: absolute;
   width: 78px;
   height: 20px;
   padding-top: 3px;
   z-index: 40;
+  pointer-events: auto;
   transition: left 0.4s ease-in-out, top 0.4s ease-in-out;
 }
 
@@ -160,7 +170,8 @@
   padding: 1px 2px;
 }
 
-.rstweb-root select.rst_rel { width: 70px; }
+.rstweb-root select.rst_rel { width: 70px; background-color: white; }
+.rstweb-root select.rst_rel option { color: red; background-color: white; }
 
 .rstweb-root .minibtn {
   z-index: 120;
@@ -298,4 +309,4 @@
 
 /* Nodes flagged by the backend's rst-domain validations */
 .rstweb-root .edu.rstweb-invalid,
-.rstweb-root .group.rstweb-invalid { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45); }
+.rstweb-root .num_cont.rstweb-invalid { background-color: rgba(254, 249, 195, 0.8); }
