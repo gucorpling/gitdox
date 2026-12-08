@@ -2454,6 +2454,24 @@ def mutate_document_contents(
             raise HTTPException(status_code=400, detail=f"Parse failed: {str(e)}")
 
         return NlpMutationResponse(tool=tool, content_spreadsheet=transformed)
+    elif tool == "rst_parse":
+        if data.content_spreadsheet is not None:
+            source = data.content_spreadsheet
+        else:
+            raise HTTPException(status_code=400, detail="Provide content_spreadsheet")
+        try:
+            from nlp_modules.rst_parser import validate_rst
+
+            sgml = social_to_sgml(source)
+            transformed = run_isolated("rst_parse", sgml, ablate=get_tool_ablate(current_user.get("project_name"), tool))
+            rst_valid = validate_rst(transformed, sgml)
+            if not rst_valid:
+                raise ValueError("RST parser output tokens do not match the input; refusing to save transformed data.")
+            transformed, _ = sgml_to_social(transformed)
+            return NlpMutationResponse(tool=tool, content_spreadsheet=transformed)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Parse failed: {str(e)}")
+
     elif tool == "stanza_tag":
         if data.content_spreadsheet is not None:
             source = data.content_spreadsheet

@@ -42,6 +42,8 @@ def _main():
         from nlp_modules.stanza_tag import main as fn
     elif tool == "flair_tag":
         from nlp_modules.flair_tag import main as fn
+    elif tool == "rst_parse":
+        from nlp_modules.rst_parser import parse_rst as fn
     else:
         raise ValueError(f"Unknown tool: {tool}")
 
