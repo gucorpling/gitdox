@@ -1,5 +1,6 @@
 ﻿import { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronDown, ChevronRight, Upload, X, ChevronLeft, Info, Users, GitBranch, Merge } from 'lucide-react';
+import { ChevronDown, ChevronRight, Upload, X, ChevronLeft, Info, Users, Merge } from 'lucide-react';
+import { UdSyntax } from '../customIcons';
 import { parseEdeps, stringifyEdeps, hasAnnotationData, getAvailableAnns, getDisplayableAnns, getDisplayedAnnotator, buildFallbackText, mergeSentences } from './dendroid/sentences.js';
 
 const COLORS = ['#94a3b8', '#ef4444', '#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4', '#84cc16', '#6366f1', '#f43f5e', '#14b8a6', '#d946ef', '#f97316'];
@@ -785,7 +786,7 @@ const SentenceEditor = ({ sentence, index, isExpanded, onToggle, onUpdateSentenc
             <button type="button" title="Merge with next sentence" aria-label="Merge with next sentence"
               onClick={e => { e.stopPropagation(); onMerge(); }}
               className="shrink-0 p-1 rounded text-gray-500 hover:text-indigo-700 hover:bg-indigo-100">
-              <Merge size={18} />
+              <Merge size={18} className="rotate-90" />
             </button>
           )}
         </div>
@@ -1619,7 +1620,7 @@ export function Dendroid({
         <div className="w-full px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="bg-white/10 p-1.5 rounded-lg border border-white/20">
-              <GitBranch size={24} className="text-indigo-300" />
+              <UdSyntax size={24} className="text-indigo-300" />
             </div>
             <h1 className="text-lg font-bold tracking-tight"><span className="text-indigo-300 font-light ml-1">GitDOX</span> Dendroid</h1>
             {perUserMode && <span className="bg-indigo-800 text-xs px-2 py-1 rounded ml-4">Editing as: <strong>{currentUser}</strong></span>}
