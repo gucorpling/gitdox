@@ -13,8 +13,6 @@ plt = platform.system()
 if plt == 'Linux': pathlib.WindowsPath = pathlib.PosixPath
 
 script_dir = os.path.dirname(os.path.realpath(__file__)) + os.sep
-vocab = set(io.open(script_dir + "eng_vocab.tab",encoding="utf8").read().strip().split("\n"))
-
 
 def extend_ptb(pos, word):
 
