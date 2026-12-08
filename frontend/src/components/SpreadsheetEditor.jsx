@@ -276,7 +276,7 @@ useEffect(() => {
             <p id="modal-desc" className="text-sm text-gray-600 mb-3" />
             <div id="modal-format-row" className="hidden items-center gap-2 mb-3">
               <label htmlFor="export-format-select" className="text-sm text-gray-600 shrink-0">Format:</label>
-              <select id="export-format-select" className="text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <select id="export-format-select" defaultValue="socialcalc" className="text-sm border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="sgml">SGML</option>
                 <option value="socialcalc">SocialCalc</option>
                 <option value="xlsx">Excel (.xlsx)</option>
