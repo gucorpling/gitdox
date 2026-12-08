@@ -640,6 +640,8 @@ test('Custom span keys survive WebAnno to SocialCalc roundtrip', () => {
     }
   });
 
+  assert.doesNotMatch(socialcalcRaw, /^cell:[A-Z]+1:t:char_offset(?::|$)/m);
+
   const reimported = importSpannotatorData(socialcalcRaw, {
     annotations: {
       keys: { food: ['burger', 'pizza'] },
@@ -655,6 +657,28 @@ test('Custom span keys survive WebAnno to SocialCalc roundtrip', () => {
     .sort();
 
   assert.deepEqual(foods, ['burger', 'pizza']);
+});
+
+test('SocialCalc export preserves an existing character offset column', () => {
+  const raw = [
+    'cell:A1:t:word:f:2',
+    'cell:B1:t:char_offset:f:2',
+    'cell:A2:t:Alice:f:1:tvf:1',
+    'cell:B2:t:10-15:f:1:tvf:1',
+    'sheet:c:2:r:2:tvf:2'
+  ].join('\n');
+  const imported = importSpannotatorData(raw, { word: 'word' });
+  const exported = exportSpannotatorData({
+    format: 'socialcalc',
+    tokens: imported.tokens,
+    tokensById: Object.fromEntries(imported.tokens.map((tok) => [tok.tid, tok])),
+    entities: imported.entities,
+    groups: imported.groups,
+    socialcalc: imported.socialcalc
+  });
+
+  assert.match(exported, /^cell:B1:t:char_offset(?::|$)/m);
+  assert.match(exported, /^cell:B2:t:10-15(?::|$)/m);
 });
 
 test('SocialCalc payload with no word/tok column imports as empty state', () => {

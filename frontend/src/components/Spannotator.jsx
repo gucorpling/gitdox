@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import {
   AlertTriangle,
@@ -329,6 +329,12 @@ const TokenNode = React.memo(function TokenNode({ tok, selected, resizeClassName
   );
 });
 
+const shallowEqualProps = (a, b) => {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => a[k] === b[k] || (k === 'entityStyle' && shallowEqualProps(a[k], b[k])));
+};
+
 const EntityNode = React.memo(function EntityNode({
   child,
   childId,
@@ -401,7 +407,7 @@ const EntityNode = React.memo(function EntityNode({
       </div>
     </div>
   );
-});
+}, shallowEqualProps);
 
 export default function Spannotator({
   initialText = '',
@@ -529,6 +535,7 @@ export default function Spannotator({
     const rawMode = config?.sentence_mode ?? config?.entities?.sentence_mode;
     return rawMode != null && parseConfigBoolean(rawMode) ? 'sent' : 'text';
   });  const [hoveredGroupEntities, setHoveredGroupEntities] = useState(new Set());
+  const appliedEntityClassesRef = useRef(new Map());
   const [contextMenu, setContextMenu] = useState({ open: false, x: 0, y: 0, entityId: '' });
   const [resizeHover, setResizeHover] = useState({ entityId: null, side: null });
   const [resizeDragUI, setResizeDragUI] = useState(null);
@@ -1842,17 +1849,19 @@ export default function Spannotator({
     });
   }, []);
 
+  const clearHoveredGroup = () => setHoveredGroupEntities((prev) => (prev.size ? new Set() : prev));
+
   const onEntityHover = useCallback((entityId) => {
     if (configuredEdges.includes(colorMode)) setHoveredEdgeEntityId(entityId);
     else setHoveredEdgeEntityId('');
     
     if (colorMode === 'entities') {
-      setHoveredGroupEntities(new Set());
+      clearHoveredGroup();
       return;
     }
     const gid = parseInt(entities[entityId]?.groups[colorMode] || 0, 10);
     if (gid === 0) {
-      setHoveredGroupEntities(new Set());
+      clearHoveredGroup();
       return;
     }
     setHoveredGroupEntities(new Set(groups[colorMode]?.[gid] || []));
@@ -1860,7 +1869,7 @@ export default function Spannotator({
 
   const onEntityHoverOut = useCallback(() => {
     setHoveredEdgeEntityId('');
-    setHoveredGroupEntities(new Set());
+    clearHoveredGroup();
   }, []);
 
   const onEntityMouseMove = useCallback((event, entityId) => {
@@ -2231,6 +2240,24 @@ export default function Spannotator({
     return map;
   }, [entities, parentMap]);
 
+  // Selection/hover classes are toggled directly on the DOM so that changing them
+  // does not re-render every entity (React never overwrites them: className excludes them).
+  useLayoutEffect(() => {
+    const toggle = (id, cls, on) => document.getElementById(id)?.classList.toggle(cls, on);
+    const ids = new Set([...selectedEntities, ...hoveredGroupEntities]);
+    const prev = appliedEntityClassesRef.current;
+    prev.forEach((_, id) => { if (!ids.has(id)) { toggle(id, 'selected-entity', false); toggle(id, 'hovered-group-entity', false); } });
+    const next = new Map();
+    ids.forEach((id) => {
+      const sel = selectedEntities.has(id);
+      const hov = hoveredGroupEntities.has(id) && !sel;
+      toggle(id, 'selected-entity', sel);
+      toggle(id, 'hovered-group-entity', hov);
+      next.set(id, true);
+    });
+    appliedEntityClassesRef.current = next;
+  });
+
   const renderRange = useCallback((start, end, parentId = null) => {
     const parentKey = parentId || '__root__';
     const children = (childrenByParent[parentKey] || []).filter((id) => {
@@ -2291,7 +2318,7 @@ export default function Spannotator({
       const salienceLabel = child.salienceField && (salienceCount ?? 0) > 0 ? `+${salienceCount}` : '';
       const firstMentionHalo = isFirstMentionHaloVisible(child);
       const mentionFontStyle = getMentionSyncStyle(child);
-      const entityClassName = `entity s${tokensById[child.start]?.sentnum || 1} ${selectedEntities.has(childId) ? 'selected-entity' : ''} ${hoveredGroupEntities.has(childId) && !selectedEntities.has(childId) ? 'hovered-group-entity' : ''} ${resizeHover.entityId === childId && resizeHover.side === 'left' ? 'entity-border-hover-left' : ''} ${resizeHover.entityId === childId && resizeHover.side === 'right' ? 'entity-border-hover-right' : ''}`;
+      const entityClassName = `entity s${tokensById[child.start]?.sentnum || 1} ${resizeHover.entityId === childId && resizeHover.side === 'left' ? 'entity-border-hover-left' : ''} ${resizeHover.entityId === childId && resizeHover.side === 'right' ? 'entity-border-hover-right' : ''}`;
       const entityStyle = {
         borderColor,
         color: mentionFontStyle.color,
@@ -2355,8 +2382,6 @@ export default function Spannotator({
     entities,
     tokensById,
     selectedTokens,
-    selectedEntities,
-    hoveredGroupEntities,
     resizeHover,
     resizeDragUI,
     ICON_MAP,

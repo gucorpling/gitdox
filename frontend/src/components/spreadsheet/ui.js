@@ -72,7 +72,7 @@ export function openModal(mode) {
             configRow.style.display = 'none';
         }
         if (formatSelect) {
-            formatSelect.value = 'sgml';
+            formatSelect.value = 'socialcalc';
             handleExportFormatChange();
         } else {
             textarea.value = host.exportSocialCalc();
