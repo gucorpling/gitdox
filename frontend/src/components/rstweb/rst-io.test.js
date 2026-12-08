@@ -7,6 +7,9 @@ import { parseSocialCalc, serializeSocialCalc, nodeExtents, withWords } from './
 import { parseRs4, serializeRs4, fitRs4Import } from './rs4.js';
 import { normalizeRstConfig, checkSegmenterConflict } from './rst-config.js';
 import { parseSocialCalc as parseSeg, serializeSocialCalc as serializeSeg } from '../segmenter/segmenter-io.js';
+import { serializeSegmenterEdit } from '../segmenter/rst-segmentation.js';
+import { makeRstReducer, createRstState, synchronizeRstState } from './rst-state.js';
+import { reorderSocialCalcColumns, parseSocialCalcToSheetData, exportSocialCalc } from '../spreadsheet/io.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'examples');
 const read = (name) => readFileSync(join(dir, name), 'utf8');
@@ -25,6 +28,73 @@ const canon = (model, { extents = true } = {}) => ({
 const withSheetExtents = (model, sheetModel) => ({
   ...model,
   edus: model.edus.map((e, i) => ({ ...e, start: sheetModel.edus[i].start, end: sheetModel.edus[i].end }))
+});
+
+test('RST state and serialized node IDs stay aligned after pruning, undo and redo', () => {
+  const config = { relations: { rst: ['evidence'], multinuc: ['joint'] } };
+  const model = {
+    edus: [
+      { id: 1, start: 0, end: 1, parent: 4, relname: 'span' },
+      { id: 2, start: 1, end: 2, parent: 1, relname: 'evidence' },
+      { id: 3, start: 2, end: 3, parent: 6, relname: 'span' }
+    ],
+    groups: [
+      { id: 4, kind: 'span', parent: 5, relname: 'evidence' },
+      { id: 5, kind: 'span', parent: null, relname: null },
+      { id: 6, kind: 'span', parent: 5, relname: 'span' }
+    ],
+    secedges: [{ source: 6, target: 2, relname: 'evidence' }],
+    signals: [{ source: 6, type: 'dm', subtype: 'dm', tokens: [3] }]
+  };
+  const initialSheet = parseSocialCalc(withWords('', ['a', 'b', 'c'], config), config).sheet;
+  let value = serializeSocialCalc(initialSheet, model, config);
+  let state = createRstState(parseSocialCalc(value, config).model);
+  const reducer = makeRstReducer(normalizeRstConfig(config));
+  const apply = (action) => {
+    const next = reducer(state, action);
+    ({ state, value } = synchronizeRstState(next, parseSocialCalc(value, config).sheet, config));
+    assert.deepEqual(canon(state.present), canon(parseSocialCalc(value, config).model));
+  };
+
+  apply({ type: 'attach', id: 1, parent: 5 });
+  assert.deepEqual(state.present.groups.map((group) => group.id), [4, 5]);
+  assert.equal(state.present.secedges[0].source, 5);
+  assert.equal(state.present.signals[0].source, 5);
+  apply({ type: 'undo' });
+  assert.deepEqual(state.present.groups.map((group) => group.id), [4, 5, 6]);
+  apply({ type: 'redo' });
+  assert.deepEqual(state.present.groups.map((group) => group.id), [4, 5]);
+});
+
+test('spreadsheet compaction preserves last cell at a duplicate coordinate without merging distinct cells', () => {
+  const raw = [
+    'version:1.5',
+    'cell:A1:t:tok', 'cell:B1:t:edu', 'cell:C1:t:node', 'cell:D1:t:node',
+    'cell:A2:t:a', 'cell:A3:t:b',
+    'cell:B2:t:1\\cjoint\\c4', 'cell:B3:t:2\\cjoint\\c4',
+    'cell:C2:t:3\\cspan', 'cell:C2:t:4\\cmultinuc',
+    'cell:D2:t:4\\cmultinuc',
+    'sheet:c:4:r:3'
+  ].join('\n');
+  const reordered = reorderSocialCalcColumns(raw, ['tok', 'edu', 'node']);
+  const cells = reordered.split('\n').filter((line) => /:t:4\\cmultinuc$/.test(line));
+  assert.equal(cells.length, 2);
+  assert.doesNotMatch(reordered, /:t:3\\cspan/);
+  assert.deepEqual(canon(parseSocialCalc(reordered, CONFIG).model), canon(parseSocialCalc(raw, CONFIG).model));
+  const { sheetData } = parseSocialCalcToSheetData(raw, { preferredColumnOrder: ['tok', 'edu', 'node'], maxColumnCount: 20 });
+  assert.deepEqual(canon(parseSocialCalc(exportSocialCalc(sheetData), CONFIG).model), canon(parseSocialCalc(raw, CONFIG).model));
+});
+
+test('duplicate header coordinates use the last header in RST and spreadsheet views', () => {
+  const raw = [
+    'version:1.5', 'cell:A1:t:tok', 'cell:B1:t:edu',
+    'cell:C1:t:node', 'cell:C1:t:other',
+    'cell:A2:t:a', 'cell:B2:t:1', 'cell:C2:t:2\\cspan',
+    'sheet:c:3:r:2'
+  ].join('\n');
+  assert.deepEqual(parseSocialCalc(raw, CONFIG).model.groups, []);
+  const reordered = reorderSocialCalcColumns(raw, ['tok', 'edu', 'node']);
+  assert.deepEqual(parseSocialCalc(reordered, CONFIG).model.groups, []);
 });
 
 for (const name of EXAMPLES) {
@@ -169,6 +239,161 @@ test('merging EDUs in the Segmenter drops references to the vanished EDU with wa
   assert.ok(merged.warnings.some((w) => /Dropped signal/.test(w)));
 });
 
+const editRstSegmentation = (sc, edit, segConfig = SEG_CONFIG, rstConfig = { edu: 'edu' }) => {
+  const parsed = parseSeg(sc, segConfig);
+  const boundaries = Object.fromEntries(Object.entries(parsed.boundaries).map(([name, starts]) => [name, new Set(starts)]));
+  edit(boundaries);
+  return serializeSegmenterEdit(parsed, boundaries, segConfig, rstConfig);
+};
+
+test('moving the Hawai‘i boundary prunes the invalid tree and matches the expected fixture', () => {
+  const original = read('shift_original.socialcalc');
+  const seg = parseSeg(original, SEG_CONFIG);
+  const hyphen = seg.tokens.findIndex((t) => t.text === '-');
+  assert.ok(hyphen > 0);
+  const merged = editRstSegmentation(original, (b) => b.edu.delete(hyphen + 1));
+  const shifted = editRstSegmentation(merged, (b) => b.edu.add(hyphen));
+  const actual = parseSocialCalc(shifted, CONFIG);
+  const expected = parseSocialCalc(read('shift_expected.socialcalc'), CONFIG);
+  assert.deepEqual(actual.warnings, []);
+  assert.deepEqual(canon(actual.model), canon(expected.model));
+  assert.deepEqual(canon(actual.model, { extents: false }), canon(parseRs4(read('shift_expected.rs4')).model, { extents: false }));
+});
+
+test('moving the Hawai‘i boundary removes signals on deleted and detached relations', () => {
+  const original = read('shift_original_signal.socialcalc');
+  const initial = parseSocialCalc(original, CONFIG);
+  assert.deepEqual(initial.warnings, []);
+  assert.deepEqual(canon(initial.model, { extents: false }), canon(parseRs4(read('shift_original_signal.rs4')).model, { extents: false }));
+  assert.deepEqual(initial.model.signals.map((s) => s.source).sort((a, b) => a - b), [4, 13]);
+
+  const hyphen = initial.sheet.tokens.findIndex((t) => t.text === '-');
+  const merged = editRstSegmentation(original, (b) => b.edu.delete(hyphen + 1));
+  const afterMerge = parseSocialCalc(merged, CONFIG);
+  assert.deepEqual(afterMerge.warnings, []);
+  assert.deepEqual(afterMerge.model.signals, []);
+
+  const shifted = editRstSegmentation(merged, (b) => b.edu.add(hyphen));
+  const actual = parseSocialCalc(shifted, CONFIG);
+  assert.deepEqual(actual.warnings, []);
+  assert.deepEqual(canon(actual.model), canon(parseSocialCalc(read('shift_expected.socialcalc'), CONFIG).model));
+});
+
+test('EDU merging keeps signals on surviving relations and secondary edges', () => {
+  const parsed = parseSocialCalc(read('shift_original_signal.socialcalc'), CONFIG);
+  const model = {
+    ...parsed.model,
+    secedges: [
+      { source: 4, target: 6, relname: 'elaboration' },
+      { source: 3, target: 6, relname: 'elaboration' }
+    ],
+    signals: [
+      ...parsed.model.signals,
+      { source: 1, type: 'dm', subtype: 'dm', tokens: [1] },
+      { source: 4, target: 6, type: 'dm', subtype: 'dm', tokens: [27] },
+      { source: 3, target: 6, type: 'dm', subtype: 'dm', tokens: [23] }
+    ]
+  };
+  const sc = serializeSocialCalc(parsed.sheet, model, CONFIG);
+  const hyphen = parsed.sheet.tokens.findIndex((t) => t.text === '-');
+  const merged = editRstSegmentation(sc, (b) => b.edu.delete(hyphen + 1));
+  const shifted = editRstSegmentation(merged, (b) => b.edu.add(hyphen));
+  const actual = parseSocialCalc(shifted, CONFIG);
+  assert.deepEqual(actual.warnings, []);
+  assert.deepEqual(actual.model.secedges, [model.secedges[0]]);
+  assert.deepEqual(canon(actual.model).signals, canon({ ...model, signals: model.signals.slice(2, 4) }).signals);
+});
+
+test('EDU splits and merges remap surviving groups, secondary edges and signals across successive edits', () => {
+  const original = read('signals.socialcalc');
+  const rstConfig = { edu: 'edu', relations: { multinuc: ['joint-list'] } };
+  const before = parseSocialCalc(original, rstConfig).model;
+  const split = editRstSegmentation(original, (b) => b.edu.add(6), SEG_CONFIG, rstConfig);
+  const afterSplit = parseSocialCalc(split, rstConfig);
+  assert.deepEqual(afterSplit.warnings, []);
+  assert.equal(afterSplit.model.edus[2].parent, null);
+  assert.deepEqual(afterSplit.model.secedges, before.secedges.map((e) => ({ ...e, source: e.source + 1 })));
+  assert.deepEqual(afterSplit.model.signals, before.signals.map((s) => ({
+    ...s,
+    source: s.source > 2 ? s.source + 1 : s.source,
+    ...(s.target === undefined ? {} : { target: s.target > 2 ? s.target + 1 : s.target })
+  })));
+  const merged = editRstSegmentation(split, (b) => b.edu.delete(6), SEG_CONFIG, rstConfig);
+  const afterMerge = parseSocialCalc(merged, rstConfig);
+  assert.deepEqual(afterMerge.warnings, []);
+  assert.deepEqual(canon(afterMerge.model), canon(before));
+});
+
+test('merge detaches children and drops edges and signals of the deleted EDU', () => {
+  const original = read('signals.socialcalc');
+  const rstConfig = { edu: 'edu', relations: { multinuc: ['joint-list'] } };
+  const merged = editRstSegmentation(original, (b) => b.edu.delete(10), SEG_CONFIG, rstConfig);
+  const result = parseSocialCalc(merged, rstConfig);
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.model.secedges, []);
+  assert.ok(result.model.signals.every((s) => s.target === undefined));
+  assert.ok(result.model.groups.every((g) => g.parent === null || [...result.model.edus, ...result.model.groups].some((n) => n.id === g.parent)));
+});
+
+test('merge prunes group references and detaches children of a deleted EDU', () => {
+  const cfg = { edu: 'edu', relations: { multinuc: ['joint-list'] } };
+  const parsed = parseSocialCalc(read('signals.socialcalc'), cfg);
+  const model = {
+    ...parsed.model,
+    edus: parsed.model.edus.map((e) => e.id === 3 ? { ...e, parent: 2, relname: 'elaboration' } : e),
+    secedges: [...parsed.model.secedges, { source: 5, target: 4, relname: 'elaboration' }],
+    signals: [...parsed.model.signals, { source: 5, target: 4, type: 'dm', subtype: 'dm', tokens: [12] }]
+  };
+  const sc = serializeSocialCalc(parsed.sheet, model, cfg);
+  const changed = editRstSegmentation(sc, (b) => b.edu.delete(4), SEG_CONFIG, cfg);
+  const result = parseSocialCalc(changed, cfg);
+  assert.deepEqual(result.warnings, []);
+  assert.equal(result.model.edus[1].parent, null);
+  assert.equal(result.model.groups.length, model.groups.length - 1);
+  assert.deepEqual(result.model.secedges, []);
+  assert.ok(result.model.signals.every((s) => s.target === undefined));
+});
+
+test('references in configured but hidden secondary edge and signal layers are updated', () => {
+  const sc = read('signals.socialcalc');
+  const cfg = { edu: 'edu', disable_secedge: true, use_signals: false };
+  const changed = editRstSegmentation(sc, (b) => b.edu.add(6), SEG_CONFIG, cfg);
+  const result = parseSocialCalc(changed, {});
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.model.secedges, [{ source: 4, target: 2, relname: 'joint-sequence' }]);
+  assert.ok(result.model.signals.some((s) => s.source === 4 && s.target === 2));
+});
+
+test('custom RST column names and nested EDU insertions are honored', () => {
+  const custom = read('signals.socialcalc')
+    .replace(':t:tok:', ':t:word:')
+    .replace(':t:edu:', ':t:unit:')
+    .replaceAll(':t:node:', ':t:group:')
+    .replace(':t:secedge:', ':t:edge:')
+    .replace(':t:signal:', ':t:cue:');
+  const cfg = { words: 'word', edu: 'unit', node: 'group', secedge: 'edge', signal: 'cue', relations: { multinuc: ['joint-list'] } };
+  const segConfig = { words: 'word', nesting: true, layers: { sentence: ['||', 'blue', ''], unit: ['|', 'green', ''] } };
+  const changed = editRstSegmentation(custom, (b) => { b.sentence.add(6); b.unit.add(6); }, segConfig, cfg);
+  const result = parseSocialCalc(changed, cfg);
+  assert.deepEqual(result.warnings, []);
+  assert.equal(result.model.edus.length, 5);
+  assert.equal(result.model.secedges[0].source, 4);
+  assert.ok(result.model.signals.some((s) => s.source === 4 && s.target === 2));
+  assert.ok(parseSeg(changed, segConfig).boundaries.sentence.has(6));
+});
+
+test('RST reconciliation leaves other segmentations alone and refuses malformed trees', () => {
+  const sc = read('signals.socialcalc');
+  const segConfig = { words: 'tok', layers: { sentence: ['|', 'blue', ''], edu: ['|', 'green', ''] } };
+  const other = editRstSegmentation(sc, (b) => b.sentence.add(6), segConfig);
+  assert.deepEqual(canon(parseSocialCalc(other, CONFIG).model), canon(parseSocialCalc(sc, CONFIG).model));
+  const malformed = sc.replace('5\\cmultinuc\\ccausal-cause\\c1', 'junk');
+  assert.throws(() => editRstSegmentation(malformed, (b) => b.edu.add(6)), /Cannot update the RST tree/);
+  assert.throws(() => editRstSegmentation(sc, (b) => b.edu.add(6), SEG_CONFIG, { words: 'missing' }), /different token boundaries/);
+  const noEdus = sc.split('\n').filter((line) => !/^cell:C(?:[2-9]|\d{2,}):/.test(line)).join('\n');
+  assert.throws(() => editRstSegmentation(noEdus, (b) => b.edu.add(6)), /no EDU segmentation/);
+});
+
 test('normalizeRstConfig supplies column defaults and inventories', () => {
   const cfg = normalizeRstConfig({ words: 'word', relations: { rst: ['a'], multinuc: 'b;c' }, signal_types: { dm: ['dm'] } });
   assert.equal(cfg.words, 'word');
@@ -274,6 +499,19 @@ test('segmenter layer sharing the rstweb EDU column must not use words/sequentia
   assert.match(checkSegmenterConflict({ edu: 'edu' }, layers('sequential')), /Configuration error/);
   assert.match(checkSegmenterConflict({ edu: 'edu' }, layers(undefined)), /Configuration error/);
   assert.equal(checkSegmenterConflict({ edu: 'edu' }, layers('')), null);
+  assert.equal(checkSegmenterConflict({ edu: 'edu' }, { layers: { edu: ['|', 'green', 'sequential', false] } }), null);
   assert.equal(checkSegmenterConflict({ edu: 'edu' }, { layers: { sentence: ['||', 'blue', 'sequential'] } }), null);
   assert.equal(checkSegmenterConflict({ edu: 'unit' }, layers('words')), null);
+});
+
+test('rs4 import leaves out secedge and signal columns of disabled layers instead of writing blank headers', () => {
+  const cfg = { disable_secedge: true, use_signals: false };
+  const sheet = parseSocialCalc(read('corrupt_empty_signals_no_rst.socialcalc'), cfg);
+  const imported = parseRs4(read('corrupt_empty_signals_just_rst.rs4'));
+  const { model, warnings } = fitRs4Import(imported, sheet.sheet.tokens.map((t) => t.text), sheet.model, { adoptEdus: true, config: normalizeRstConfig(cfg) });
+  assert.equal(warnings.length, 2);
+  assert.equal(model.secedges.length + model.signals.length, 0);
+  const out = serializeSocialCalc(sheet.sheet, imported.model.edus.length ? { ...model, secedges: imported.model.secedges, signals: imported.model.signals } : model, cfg);
+  assert.equal(out.split('\n').filter((l) => /^cell:[A-Z]+1:f:/.test(l)).length, 0, 'no header-less columns');
+  assert.equal(out.split('\n').filter((l) => /^cell:[A-Z]+1:t:(secedge|signal):/.test(l)).length, 0);
 });

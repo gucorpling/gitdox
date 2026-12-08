@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { parseRs4 } from './rs4.js';
-import { normalizeRstConfig } from './rst-config.js';
+import { normalizeRstConfig, relationLabel, relationStyle } from './rst-config.js';
 import {
   attachNode, unlinkNode, insertParent, setRelation, addSecedge, removeSecedge, setSignals, removeSignalsAtToken,
   getNode, childrenOf, computeLayout
 } from './rst-model.js';
 import { createRstState, makeRstReducer, canUndo, canRedo } from './rst-state.js';
 import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex } from './rst-edges.js';
+import { isRstValidationCurrent, rstValidationByNode } from './rst-validation.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'examples');
 const load = (name) => parseRs4(readFileSync(join(dir, `${name}.rs4`), 'utf8'));
@@ -23,6 +24,30 @@ const examplesCfg = (name) => {
 const edu = (id, parent = null, relname = null) => ({ id, start: id, end: id, parent, relname });
 const base = (extra = {}) => ({ edus: [edu(1), edu(2), edu(3)], groups: [], secedges: [], signals: [], ...extra });
 const C = normalizeRstConfig({ relations: { rst: ['elaboration', 'evidence'], multinuc: ['joint', 'sequence'] } });
+
+test('RST validation tooltips collect the matching rules for each node', () => {
+  const validation = { results: [
+    { domain: 'rst', rule: 'missing_hierarchy !exists', nodes: [1, 4] },
+    { domain: 'rst', rule: 'multiple_flat !exists', nodes: [1] },
+    { domain: 'rst', rule: 'missing_hierarchy !exists', nodes: [1] },
+    { domain: 'rst', rule: 'single_multinuc !exists', nodes: [] },
+    { domain: 'spreadsheet', rule: 'pos exists', nodes: [2] }
+  ] };
+  assert.deepEqual([...rstValidationByNode(validation)], [
+    [1, 'missing_hierarchy !exists\nmultiple_flat !exists'],
+    [4, 'missing_hierarchy !exists']
+  ]);
+  assert.equal(rstValidationByNode(null).size, 0);
+});
+
+test('RST highlights require validation for the saved, unedited document version', () => {
+  const validation = { status: 'ready', content_modified_at: 123 };
+  assert.equal(isRstValidationCurrent(validation, 123, false), true);
+  assert.equal(isRstValidationCurrent(validation, 123, true), false);
+  assert.equal(isRstValidationCurrent(validation, 124, false), false);
+  assert.equal(isRstValidationCurrent({ status: 'ready' }, 123, false), false);
+  assert.equal(isRstValidationCurrent({ ...validation, status: 'validating' }, 123, false), false);
+});
 
 test('layout of multinuc example matches the legacy rendered geometry', () => {
   const { model } = load('multinuc');
@@ -42,12 +67,76 @@ test('layout of simple example: group geometry as a set', () => {
   assert.deepEqual([1, 2, 3].map((i) => nodes.get(i).y), [200, 200, 140]);
 });
 
+test('large nested spans retain positive stacking order, with narrower controls on top', () => {
+  const model = base({
+    edus: Array.from({ length: 205 }, (_, i) => edu(i + 1, i < 204 ? 206 : 207, 'joint')),
+    groups: [
+      { id: 206, kind: 'multinuc', parent: 207, relname: 'joint' },
+      { id: 207, kind: 'multinuc', parent: null, relname: null }
+    ]
+  });
+  const { nodes } = computeLayout(model, C);
+  assert.deepEqual([nodes.get(206).left, nodes.get(206).right], [1, 204]);
+  assert.deepEqual([nodes.get(207).left, nodes.get(207).right], [1, 205]);
+  assert.ok(nodes.get(207).z > 0);
+  assert.ok(nodes.get(206).z > nodes.get(207).z);
+});
+
 test('attach sets default relation, rejects cycles, and is a no-op when unchanged', () => {
   const r = attachNode(base(), C, 1, 2);
   assert.equal(r.error, undefined);
   assert.equal(getNode(r.model, 1).relname, 'elaboration');
   assert.equal(attachNode(r.model, C, 2, 1).error !== undefined, true);
   assert.equal(attachNode(r.model, C, 1, 2).model, r.model);
+});
+
+test('moving a span nucleus into an occupied span matches the expected tree', () => {
+  const { model: before, relations } = load('double_span_before');
+  const { model: expected } = load('double_span_after_expected');
+  const cfg = normalizeRstConfig({ relations });
+  const result = attachNode(before, cfg, 11, 14);
+  assert.equal(result.error, undefined);
+  assert.deepEqual(result.model, expected);
+  assert.equal(getNode(before, 11).parent, 18);
+});
+
+test('moving a nucleus into a separate occupied span makes it a satellite', () => {
+  const m = base({
+    edus: [edu(1, 4, 'span'), edu(2, 5, 'span'), edu(3)],
+    groups: [
+      { id: 4, kind: 'span', parent: null, relname: null },
+      { id: 5, kind: 'span', parent: null, relname: null }
+    ]
+  });
+  const result = attachNode(m, C, 1, 5);
+  assert.equal(result.error, undefined);
+  assert.equal(getNode(result.model, 1).relname, C.defaultRst);
+  assert.deepEqual(childrenOf(result.model, 5).filter((child) => child.relname === 'span').map((child) => child.id), [2]);
+  assert.equal(getNode(result.model, 4), undefined);
+});
+
+test('moving a nucleus into its grandparent replaces the pruned span nucleus', () => {
+  const m = base({
+    edus: [edu(1, 4, 'span'), edu(2, 4, 'evidence'), edu(3, 5, 'evidence')],
+    groups: [
+      { id: 4, kind: 'span', parent: 5, relname: 'span' },
+      { id: 5, kind: 'span', parent: null, relname: null }
+    ]
+  });
+  const result = attachNode(m, C, 1, 5);
+  assert.equal(result.error, undefined);
+  assert.equal(getNode(result.model, 4), undefined);
+  assert.deepEqual(getNode(result.model, 1), { id: 1, kind: 'edu', parent: 5, relname: 'span' });
+  assert.equal(getNode(result.model, 2).parent, null);
+  assert.equal(getNode(result.model, 3).parent, 5);
+});
+
+test('setting a second span nucleus is rejected', () => {
+  const m = insertParent(base(), C, 1, 'span').model;
+  const withSatellite = attachNode(m, C, 2, 4).model;
+  const result = setRelation(withSatellite, C, 2, 'span');
+  assert.ok(result.error);
+  assert.equal(result.model, withSatellite);
 });
 
 test('insertParent span/multinuc and relation handling', () => {
@@ -79,6 +168,28 @@ test('unlinking the only nucleus prunes the span and orphans satellites', () => 
   assert.equal(getNode(m, 1).parent, 2);
   const m2 = unlinkNode(insertParent(base(), C, 1, 'span').model, C, 1).model;
   assert.equal(m2.groups.length, 0);
+});
+
+test('unlinking a nucleus removes primary signals of detached nodes but keeps surviving edge signals', () => {
+  const m = base({
+    edus: [edu(1, 4, 'span'), edu(2, 4, 'evidence'), edu(3, 2, 'elaboration')],
+    groups: [{ id: 4, kind: 'span', parent: null, relname: null }],
+    secedges: [{ source: 2, target: 3, relname: 'evidence' }],
+    signals: [
+      { source: 1, type: 'dm', subtype: 'dm', tokens: [1] },
+      { source: 2, type: 'dm', subtype: 'dm', tokens: [2] },
+      { source: 2, target: 3, type: 'dm', subtype: 'dm', tokens: [2] },
+      { source: 3, type: 'dm', subtype: 'dm', tokens: [3] }
+    ]
+  });
+  const result = unlinkNode(m, C, 1).model;
+  assert.deepEqual(result.groups, []);
+  assert.equal(getNode(result, 1).parent, null);
+  assert.equal(getNode(result, 2).parent, null);
+  assert.equal(getNode(result, 3).parent, 2);
+  assert.deepEqual(result.secedges, m.secedges);
+  assert.deepEqual(result.signals, m.signals.slice(2));
+  assert.equal(m.signals.length, 4);
 });
 
 test('secedges: add, reject same start, remove with signals', () => {
@@ -121,6 +232,33 @@ test('edge specs: kinds, curvature of secondary edges, and dropdown options', ()
   assert.deepEqual(relationOptions(labelled, 'rst').map((o) => o.label), ['a-one', 'two']);
   assert.ok(relationOptions(labelled, 'multinuc').some((o) => o.label === '(satellite...)' && o.value === labelled.defaultRst));
   assert.ok(!relationOptions(labelled, 'secedge').some((o) => o.value === 'same-unit'));
+});
+
+test('relation labels support mixed display names and selected colors with defaults', () => {
+  const cfg = normalizeRstConfig({
+    relations: { rst: ['colored', 'legacy', 'unmapped'], multinuc: ['joint'] },
+    relation_labels: {
+      colored: ['short', '#123456', 'rgb(23, 66, 116)'],
+      legacy: 'old name',
+      joint: ['joined', 'blue', 'yellow'],
+      partial: ['partial', 'green']
+    }
+  });
+  assert.deepEqual(relationOptions(cfg, 'rst'), [
+    { value: 'legacy', label: 'old name' },
+    { value: 'colored', label: 'short' },
+    { value: 'unmapped', label: 'unmapped' }
+  ]);
+  assert.equal(relationLabel(cfg, 'joint'), 'joined');
+  assert.deepEqual(relationStyle(cfg, 'colored'), { color: '#123456', backgroundColor: 'rgb(23, 66, 116)' });
+  assert.deepEqual(relationStyle(cfg, 'joint'), { color: 'blue', backgroundColor: 'yellow' });
+  assert.deepEqual(relationStyle(cfg, 'legacy'), { color: 'red', backgroundColor: 'white' });
+  assert.deepEqual(relationStyle(cfg, 'unmapped'), { color: 'red', backgroundColor: 'white' });
+  assert.deepEqual(relationStyle(cfg, 'partial'), { color: 'green', backgroundColor: 'white' });
+  assert.deepEqual(relationStyle(cfg, 'legacy', true), { color: 'blue', backgroundColor: 'white' });
+  assert.deepEqual(relationStyle(cfg, 'unmapped', true), { color: 'blue', backgroundColor: 'white' });
+  assert.deepEqual(relationStyle(cfg, 'colored', true), { color: '#123456', backgroundColor: 'rgb(23, 66, 116)' });
+  assert.deepEqual(relationStyle(cfg, 'partial', true), { color: 'green', backgroundColor: 'white' });
 });
 
 test('signal helpers: default signal and colour index follow the inventory order', () => {

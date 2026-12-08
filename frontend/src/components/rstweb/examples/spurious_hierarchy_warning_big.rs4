@@ -1,0 +1,482 @@
+<rst>
+	<header>
+		<relations>
+			<rel name="adversative-antithesis" type="rst"/>
+			<rel name="adversative-concession" type="rst"/>
+			<rel name="attribution-negative" type="rst"/>
+			<rel name="attribution-positive" type="rst"/>
+			<rel name="causal-cause" type="rst"/>
+			<rel name="causal-result" type="rst"/>
+			<rel name="context-background" type="rst"/>
+			<rel name="context-circumstance" type="rst"/>
+			<rel name="contingency-condition" type="rst"/>
+			<rel name="elaboration-additional" type="rst"/>
+			<rel name="elaboration-attribute" type="rst"/>
+			<rel name="evaluation-comment" type="rst"/>
+			<rel name="explanation-evidence" type="rst"/>
+			<rel name="explanation-justify" type="rst"/>
+			<rel name="explanation-motivation" type="rst"/>
+			<rel name="mode-manner" type="rst"/>
+			<rel name="mode-means" type="rst"/>
+			<rel name="organization-heading" type="rst"/>
+			<rel name="organization-phatic" type="rst"/>
+			<rel name="organization-preparation" type="rst"/>
+			<rel name="purpose-attribute" type="rst"/>
+			<rel name="purpose-goal" type="rst"/>
+			<rel name="restatement-partial" type="rst"/>
+			<rel name="topic-question" type="rst"/>
+			<rel name="topic-solutionhood" type="rst"/>
+			<rel name="?" type="rst"/>
+			<rel name="adversative-contrast" type="multinuc"/>
+			<rel name="joint-disjunction" type="multinuc"/>
+			<rel name="joint-list" type="multinuc"/>
+			<rel name="joint-other" type="multinuc"/>
+			<rel name="joint-sequence" type="multinuc"/>
+			<rel name="restatement-repetition" type="multinuc"/>
+			<rel name="same-unit" type="multinuc"/>
+			<rel name="??" type="multinuc"/>
+		</relations>
+		<sigtypes>
+			<sig type="dm" subtypes="dm"/>
+			<sig type="graphical" subtypes="colon;dash;items_in_sequence;layout;parentheses;question_mark;quotation_marks;semicolon"/>
+			<sig type="lexical" subtypes="alternate_expression;indicative_phrase;indicative_word"/>
+			<sig type="morphological" subtypes="mood;tense"/>
+			<sig type="numerical" subtypes="same_count"/>
+			<sig type="orphan" subtypes="orphan"/>
+			<sig type="reference" subtypes="comparative_reference;demonstrative_reference;personal_reference;propositional_reference"/>
+			<sig type="semantic" subtypes="antonymy;attribution_source;lexical_chain;meronymy;negation;repetition;synonymy"/>
+			<sig type="syntactic" subtypes="causal_excess;infinitival_clause;interrupted_matrix_clause;modified_head;nominal_modifier;parallel_syntactic_construction;past_participial_clause;present_participial_clause;relative_clause;reported_speech;subject_auxiliary_inversion"/>
+			<sig type="unsure" subtypes="unsure"/>
+		</sigtypes>
+	</header>
+	<body>
+		<segment id="1">TIBOR THE STRONG</segment>
+		<segment id="2">TIBOR THE STRONG</segment>
+		<segment id="3" parent="336" relname="span">RYMBURSK Court in the kingdom of Nachod was in olden times an immense castle</segment>
+		<segment id="4" parent="3" relname="elaboration-attribute">surrounded on all sides by a great forest .</segment>
+		<segment id="5" parent="335" relname="joint-list">On the west side were the entrance gates</segment>
+		<segment id="6" parent="334" relname="span">and from the east side a narrow path of steep steps led to the river Upava</segment>
+		<segment id="7" parent="6" relname="elaboration-attribute">which crept under the walls .</segment>
+		<segment id="8" parent="342" relname="span">Formerly the valley along the river banks ,</segment>
+		<segment id="9" parent="8" relname="elaboration-attribute">now so picturesque ,</segment>
+		<segment id="10" parent="331" relname="same-unit">was all a forest of fir trees ,</segment>
+		<segment id="11" parent="329" relname="span">and in the place</segment>
+		<segment id="12" parent="11" relname="elaboration-attribute">where now the mill clatters ,</segment>
+		<segment id="13" parent="328" relname="span">there was then a little cottage</segment>
+		<segment id="14" parent="13" relname="elaboration-attribute">in which a shepherd had his lodging .</segment>
+		<segment id="15" parent="324" relname="context-circumstance">One day the lord of Rymbursk was riding on his estate</segment>
+		<segment id="16" parent="324" relname="span">and he saw a favorite shepherd</segment>
+		<segment id="17" parent="16" relname="elaboration-attribute">carrying an immense fir tree in his arms .</segment>
+		<segment id="18" parent="322" relname="adversative-contrast">He was a good master</segment>
+		<segment id="19" parent="321" relname="span">but very severe and especially toward any</segment>
+		<segment id="20" parent="320" relname="joint-disjunction">who dared to steal wood from his forest</segment>
+		<segment id="21" parent="320" relname="joint-disjunction">or to damage it in any way .</segment>
+		<segment id="22" parent="318" relname="attribution-positive">Then he thought</segment>
+		<segment id="23" parent="318" relname="joint-sequence">that perhaps the wind had tipped the tree over</segment>
+		<segment id="24" parent="317" relname="joint-sequence">and the shepherd had seen it in the forest</segment>
+		<segment id="25" parent="317" relname="joint-sequence">and taken it .</segment>
+		<segment id="26" parent="27" relname="attribution-positive">So he called to him gruffly ,</segment>
+		<segment id="27" parent="315" relname="span">“ How do you dare to steal wood from my forest ? ”</segment>
+		<segment id="28" parent="313" relname="organization-phatic">“ Pardon me , master ;</segment>
+		<segment id="29" parent="312" relname="joint-list">I have a very wretched cottage</segment>
+		<segment id="30" parent="312" relname="joint-list">and I have been thinking for a long time about how I could repair it .</segment>
+		<segment id="31" parent="309" relname="span">Yesterday</segment>
+		<segment id="32" parent="31" relname="context-circumstance">as I was going along</segment>
+		<segment id="33" parent="343" relname="same-unit">my eyes fell on this fir tree</segment>
+		<segment id="34" parent="307" relname="attribution-positive">and I thought to myself ,</segment>
+		<segment id="35" parent="306" relname="organization-preparation">‘ Look ,</segment>
+		<segment id="36" parent="306" relname="span">here is something</segment>
+		<segment id="37" parent="36" relname="elaboration-attribute">I can use . ’</segment>
+		<segment id="38" parent="305" relname="joint-sequence">So I went after it</segment>
+		<segment id="39" parent="305" relname="joint-sequence">and pulled it up . ”</segment>
+		<segment id="40" parent="302" relname="span">“ Are you then so strong ? ”</segment>
+		<segment id="41" parent="40" relname="attribution-positive">asked the knight</segment>
+		<segment id="42" parent="301" relname="span">looking with astonishment at the shepherd</segment>
+		<segment id="43" parent="42" relname="elaboration-attribute">who was all the while holding the tree in his arms .</segment>
+		<segment id="44" parent="45" relname="adversative-concession">He was not very large ,</segment>
+		<segment id="45" parent="300" relname="span">but muscular and of a well - knit figure .</segment>
+		<segment id="46" parent="298" relname="span">“ Oh , I would be stronger</segment>
+		<segment id="47" parent="46" relname="contingency-condition">if I had something better to eat , ”</segment>
+		<segment id="48" parent="298" relname="attribution-positive">answered the shepherd .</segment>
+		<segment id="49" parent="296" relname="span">“ And what food is necessary</segment>
+		<segment id="50" parent="49" relname="purpose-goal">to make you stronger ? ”</segment>
+		<segment id="51" parent="294" relname="attribution-positive">“ Well , I think</segment>
+		<segment id="52" parent="294" relname="same-unit">that</segment>
+		<segment id="53" parent="54" relname="contingency-condition">if I could have a couple of sacks of peas and some rounds of smoked sausage , and with it a keg of good wine ,</segment>
+		<segment id="54" parent="293" relname="span">then I might be able to fight with some giant .</segment>
+		<segment id="55" parent="346" relname="span">“ All right then , you shall have it</segment>
+		<segment id="56" parent="55" relname="elaboration-additional">and tomorrow you may come to the castle for it .</segment>
+		<segment id="57" parent="292" relname="adversative-contrast">Besides , I forgive you the fir tree this time ,</segment>
+		<segment id="58" parent="292" relname="adversative-contrast">but in the future respect my forest ! ”</segment>
+		<segment id="59" parent="291" relname="joint-sequence">With joy the shepherd thanked the knight</segment>
+		<segment id="60" parent="291" relname="joint-sequence">and went cheerfully home with his fir tree .</segment>
+		<segment id="61" parent="287" relname="context-circumstance">When the knight got to his home</segment>
+		<segment id="62" parent="286" relname="span">he commanded his steward to give Tibor ,</segment>
+		<segment id="63" parent="62" relname="context-circumstance">when he came to the castle ,</segment>
+		<segment id="64" parent="287" relname="same-unit">two sacks of peas , six rings of meat and a keg of the best wine .</segment>
+		<segment id="65" parent="284" relname="joint-sequence">The next day Tibor took the cover from the bed</segment>
+		<segment id="66" parent="283" relname="span">and went to the castle</segment>
+		<segment id="67" parent="66" relname="mode-manner">according to promise .</segment>
+		<segment id="68" parent="280" relname="restatement-repetition">“ How are you going to handle this ?</segment>
+		<segment id="69" parent="280" relname="restatement-repetition">How will you carry it away ? ”</segment>
+		<segment id="70" parent="351" relname="span">asked the steward ,</segment>
+		<segment id="71" parent="72" relname="attribution-positive">when he saw</segment>
+		<segment id="72" parent="279" relname="span">that Tibor had come alone .</segment>
+		<segment id="73" parent="74" relname="mode-manner">“ I will just take it on my shoulders</segment>
+		<segment id="74" parent="352" relname="span">and carry it . ”</segment>
+		<segment id="75" parent="277" relname="span">“ Are you crazy ?</segment>
+		<segment id="76" parent="75" relname="explanation-justify">You could n't possibly carry so much . ”</segment>
+		<segment id="77" parent="78" relname="adversative-antithesis">“ Do n't worry about that .</segment>
+		<segment id="78" parent="276" relname="span">Just let me have it ! ”</segment>
+		<segment id="79" parent="274" relname="span">Then the steward agreed to give him as much</segment>
+		<segment id="80" parent="79" relname="mode-manner">as he could carry ,</segment>
+		<segment id="81" parent="273" relname="joint-sequence">and he measured ten bushels</segment>
+		<segment id="82" parent="273" relname="joint-sequence">and on top of that put the meat .</segment>
+		<segment id="83" parent="272" relname="joint-sequence">Then Tibor tied the sheet and the keg of wine together ,</segment>
+		<segment id="84" parent="272" relname="joint-sequence">hung them across his shoulders</segment>
+		<segment id="85" parent="271" relname="same-unit">and</segment>
+		<segment id="86" parent="87" relname="context-circumstance">thanking the steward ,</segment>
+		<segment id="87" parent="270" relname="span">went quickly home .</segment>
+		<segment id="88" parent="268" relname="span">After a few days announcement came of a great tournament in Prague</segment>
+		<segment id="89" parent="88" relname="elaboration-attribute">in which all knights had to ride .</segment>
+		<segment id="90" parent="266" relname="span">It was arranged that the knights were to bring their pages</segment>
+		<segment id="91" parent="90" relname="elaboration-attribute">who also would contend at the tournament .</segment>
+		<segment id="92" parent="355" relname="span">The knight of Rymbursk did not have any strong page</segment>
+		<segment id="93" parent="92" relname="elaboration-attribute">on whom he could rely .</segment>
+		<segment id="94" parent="265" relname="topic-solutionhood">He was very unhappy about this</segment>
+		<segment id="95" parent="265" relname="joint-sequence">until , by good luck , he thought of Tibor</segment>
+		<segment id="96" parent="265" relname="joint-sequence">and instantly sent for him .</segment>
+		<segment id="97" parent="98" relname="context-circumstance">When the shepherd came</segment>
+		<segment id="98" parent="262" relname="span">he said ,</segment>
+		<segment id="99" parent="263" relname="span">“ Tibor , would you like to be my page ? ”</segment>
+		<segment id="100" parent="264" relname="span">“ Yes , I would very gladly . ”</segment>
+		<segment id="101" parent="261" relname="joint-list">“ Then you must learn to ride</segment>
+		<segment id="102" parent="261" relname="joint-list">and to handle weapons . ”</segment>
+		<segment id="103" parent="361" relname="span">“ I will gladly learn all those things</segment>
+		<segment id="104" parent="103" relname="elaboration-additional">and besides I am very strong . ”</segment>
+		<segment id="105" parent="260" relname="organization-preparation">“ Very good , go to the steward .</segment>
+		<segment id="106" parent="260" relname="joint-sequence">He will give you other clothes</segment>
+		<segment id="107" parent="260" relname="joint-sequence">and you must learn within a week</segment>
+		<segment id="108" parent="260" relname="joint-sequence">and then we shall go to Prague . ”</segment>
+		<segment id="109" parent="257" relname="span">Tibor jumped clear to the ceiling with joy</segment>
+		<segment id="110" parent="111" relname="attribution-positive">when he heard</segment>
+		<segment id="111" parent="256" relname="span">that he was going to Prague ,</segment>
+		<segment id="112" parent="255" relname="span">and he practised day and night</segment>
+		<segment id="113" parent="112" relname="context-circumstance">until the eighth day came .</segment>
+		<segment id="114" parent="253" relname="span">He learned everything</segment>
+		<segment id="115" parent="114" relname="elaboration-attribute">that a page ought to know</segment>
+		<segment id="116" parent="252" relname="same-unit">and the knight ,</segment>
+		<segment id="117" parent="118" relname="mode-manner">wholly satisfied ,</segment>
+		<segment id="118" parent="365" relname="span">started out with his escort for Prague .</segment>
+		<segment id="119" parent="250" relname="joint-other">Knights and citizens from all Bohemia were thronging thither .</segment>
+		<segment id="120" parent="249" relname="span">On all sides there was talk of one</segment>
+		<segment id="121" parent="120" relname="elaboration-attribute">who had in his train a very strong giant .</segment>
+		<segment id="122" parent="247" relname="context-circumstance">When the day of the tournament arrived ,</segment>
+		<segment id="123" parent="247" relname="span">all rode to the appointed place ,</segment>
+		<segment id="124" parent="366" relname="span">where a platform was hung with tapestries and carpets</segment>
+		<segment id="125" parent="124" relname="purpose-goal">for the gentlemen and ladies to watch their pages compete .</segment>
+		<segment id="126" parent="243" relname="context-circumstance">When the company had gathered ,</segment>
+		<segment id="127" parent="243" relname="span">two pages on beautiful horses rode into the arena ,</segment>
+		<segment id="128" parent="242" relname="joint-list">one was the famous giant ,</segment>
+		<segment id="129" parent="242" relname="joint-list">the other the page of a Bohemian knight .</segment>
+		<segment id="130" parent="240" relname="span">For a little while the stranger was victorious ;</segment>
+		<segment id="131" parent="130" relname="elaboration-additional">it seemed as though the foreigners were going to carry off the honors for strength .</segment>
+		<segment id="132" parent="238" relname="organization-preparation">Then came Tibor 's turn .</segment>
+		<segment id="133" parent="134" relname="context-circumstance">When he came forward</segment>
+		<segment id="134" parent="236" relname="span">the foreigner saw what seemed to him an insignificant fellow</segment>
+		<segment id="135" parent="233" relname="attribution-positive">and he said scornfully ,</segment>
+		<segment id="136" parent="137" relname="evaluation-comment">“ How do you imagine , little fellow ,</segment>
+		<segment id="137" parent="232" relname="span">that you can compete with me ?</segment>
+		<segment id="138" parent="233" relname="span">I shall smash you like this stone . ”</segment>
+		<segment id="139" parent="231" relname="same-unit">And</segment>
+		<segment id="140" parent="229" relname="mode-means">taking a piece of flint in his hand</segment>
+		<segment id="141" parent="229" relname="span">he crushed it</segment>
+		<segment id="142" parent="141" relname="mode-manner">as if it had been a lump of sugar .</segment>
+		<segment id="143" parent="224" relname="span">“ Well , ”</segment>
+		<segment id="144" parent="223" relname="span">said Tibor ,</segment>
+		<segment id="145" parent="144" relname="context-circumstance">riding toward him ,</segment>
+		<segment id="146" parent="147" relname="attribution-positive">“ if you think</segment>
+		<segment id="147" parent="221" relname="span">that I am too weak for you to fight</segment>
+		<segment id="148" parent="220" relname="joint-list">let us make peace</segment>
+		<segment id="149" parent="220" relname="joint-list">and part with friendly hands . ”</segment>
+		<segment id="150" parent="218" relname="adversative-contrast">With a sneer the giant extended his hand ,</segment>
+		<segment id="151" parent="217" relname="joint-sequence">but Tibor caught him</segment>
+		<segment id="152" parent="216" relname="joint-sequence">and threw him into the air ,</segment>
+		<segment id="153" parent="215" relname="span">and then dragged him roughly on the ground</segment>
+		<segment id="154" parent="153" relname="context-circumstance">until he could scarcely breathe .</segment>
+		<segment id="155" parent="211" relname="attribution-positive">“ Do you think now</segment>
+		<segment id="156" parent="211" relname="span">that you can crush me</segment>
+		<segment id="157" parent="156" relname="mode-manner">as you did that stone ?</segment>
+		<segment id="158" parent="210" relname="span">You know better now ,</segment>
+		<segment id="159" parent="158" relname="attribution-positive">I think ! ”</segment>
+		<segment id="160" parent="161" relname="attribution-positive">Then Count Rymbursk called ,</segment>
+		<segment id="161" parent="207" relname="span">“ Tibor , Tibor , the giant 's master wants you to let go of him . ”</segment>
+		<segment id="162" parent="205" relname="joint-sequence">Tibor left the giant lying</segment>
+		<segment id="163" parent="205" relname="joint-sequence">and went to his master .</segment>
+		<segment id="164" parent="201" relname="span">But the stranger was leaving</segment>
+		<segment id="165">because Tibor had humiliated him .</segment>
+		<segment id="166" parent="200" relname="joint-sequence">Tibor jumped from his horse</segment>
+		<segment id="167" parent="199" relname="span">and caught hold of the wagon wheel with such strength</segment>
+		<segment id="168" parent="198" relname="joint-list">that the wheel broke</segment>
+		<segment id="169" parent="198" relname="joint-list">and a piece with three spokes remained in his hand .</segment>
+		<segment id="170" parent="195" relname="span">“ So sir , you will not leave us</segment>
+		<segment id="171" parent="170" relname="context-circumstance">until you have paid up , ”</segment>
+		<segment id="172" parent="195" relname="attribution-positive">he said to the astounded knight .</segment>
+		<segment id="173" parent="194" relname="same-unit">( It had been understood that whoever was beaten should give a good reward to the victor . )</segment>
+		<segment id="174" parent="192" relname="same-unit">So</segment>
+		<segment id="175" parent="176" relname="adversative-concession">whether he wanted to or not ,</segment>
+		<segment id="176" parent="191" relname="span">the foreigner had to return</segment>
+		<segment id="177" parent="190" relname="span">and pay the Bohemian master of Tibor</segment>
+		<segment id="178" parent="177" relname="mode-manner">according to agreement .</segment>
+		<segment id="179" parent="188" relname="joint-list">Tibor was made a knight for his heroic achievement</segment>
+		<segment id="180" parent="188" relname="joint-list">and as a souvenir he always kept the part of a wheel with three spokes .</segment>
+		<segment id="181" parent="187" relname="joint-sequence">He lived long and always in friendship with the knight of Rymbursk ;</segment>
+		<segment id="182" parent="186" relname="same-unit">and</segment>
+		<segment id="183" parent="184" relname="context-circumstance">when he died</segment>
+		<segment id="184" parent="185" relname="span">he was buried in the churchyard at Horicka .</segment>
+		<group id="185" type="span" parent="186" relname="same-unit"/>
+		<group id="186" type="multinuc" parent="187" relname="joint-sequence"/>
+		<group id="187" type="multinuc" parent="189" relname="joint-sequence"/>
+		<group id="188" type="multinuc" parent="189" relname="joint-sequence"/>
+		<group id="189" type="multinuc" parent="209" relname="joint-sequence"/>
+		<group id="190" type="span" parent="193" relname="same-unit"/>
+		<group id="191" type="span" parent="192" relname="same-unit"/>
+		<group id="192" type="multinuc" parent="193" relname="same-unit"/>
+		<group id="193" type="multinuc" parent="203" relname="causal-result"/>
+		<group id="194" type="multinuc" parent="196" relname="context-background"/>
+		<group id="195" type="span" parent="196" relname="span"/>
+		<group id="196" type="span" parent="197" relname="span"/>
+		<group id="197" type="span" parent="203" relname="joint-sequence"/>
+		<group id="198" type="multinuc" parent="167" relname="causal-result"/>
+		<group id="199" type="span" parent="200" relname="joint-sequence"/>
+		<group id="200" type="multinuc" parent="202" relname="span"/>
+		<group id="201" type="span" parent="200" relname="context-circumstance"/>
+		<group id="202" type="span" parent="203" relname="joint-sequence"/>
+		<group id="203" type="multinuc" parent="204" relname="span"/>
+		<group id="204" type="span" parent="206" relname="joint-sequence"/>
+		<group id="205" type="multinuc" parent="206" relname="joint-sequence"/>
+		<group id="206" type="multinuc" parent="208" relname="joint-sequence"/>
+		<group id="207" type="span" parent="208" relname="joint-sequence"/>
+		<group id="208" type="multinuc" parent="209" relname="joint-sequence"/>
+		<group id="209" type="multinuc" parent="228" relname="joint-sequence"/>
+		<group id="210" type="span" parent="212" relname="evaluation-comment"/>
+		<group id="211" type="span" parent="212" relname="span"/>
+		<group id="212" type="span" parent="213" relname="span"/>
+		<group id="213" type="span" parent="214" relname="joint-sequence"/>
+		<group id="214" type="multinuc" parent="219" relname="joint-sequence"/>
+		<group id="215" type="span" parent="216" relname="joint-sequence"/>
+		<group id="216" type="multinuc" parent="217" relname="joint-sequence"/>
+		<group id="217" type="multinuc" parent="218" relname="adversative-contrast"/>
+		<group id="218" type="multinuc" parent="219" relname="joint-sequence"/>
+		<group id="219" type="multinuc" parent="227" relname="joint-sequence"/>
+		<group id="220" type="multinuc" parent="222" relname="span"/>
+		<group id="221" type="span" parent="220" relname="contingency-condition"/>
+		<group id="222" type="span" parent="225" relname="span"/>
+		<group id="223" type="span" parent="143" relname="attribution-positive"/>
+		<group id="224" type="span" parent="222" relname="attribution-positive"/>
+		<group id="225" type="span" parent="226" relname="joint-sequence"/>
+		<group id="226" type="multinuc" parent="227" relname="joint-sequence"/>
+		<group id="227" type="multinuc" parent="228" relname="joint-sequence"/>
+		<group id="228" type="multinuc" parent="246" relname="joint-sequence"/>
+		<group id="229" type="span" parent="230" relname="span"/>
+		<group id="230" type="span" parent="231" relname="same-unit"/>
+		<group id="231" type="multinuc" parent="238" relname="joint-sequence"/>
+		<group id="232" type="span" parent="138" relname="topic-solutionhood"/>
+		<group id="233" type="span" parent="234" relname="span"/>
+		<group id="234" type="span" parent="235" relname="joint-sequence"/>
+		<group id="235" type="multinuc" parent="237" relname="span"/>
+		<group id="236" type="span" parent="235" relname="context-circumstance"/>
+		<group id="237" type="span" parent="238" relname="joint-sequence"/>
+		<group id="238" type="multinuc" parent="239" relname="span"/>
+		<group id="239" type="span" parent="241" relname="joint-sequence"/>
+		<group id="240" type="span" parent="241" relname="joint-sequence"/>
+		<group id="241" type="multinuc" parent="245" relname="joint-sequence"/>
+		<group id="242" type="multinuc" parent="127" relname="elaboration-additional"/>
+		<group id="243" type="span" parent="244" relname="span"/>
+		<group id="244" type="span" parent="245" relname="joint-sequence"/>
+		<group id="245" type="multinuc" parent="367" relname="span"/>
+		<group id="246" type="multinuc" parent="269" relname="joint-sequence"/>
+		<group id="247" type="span" parent="248" relname="span"/>
+		<group id="248" type="span" parent="251" relname="joint-other"/>
+		<group id="249" type="span" parent="250" relname="joint-other"/>
+		<group id="250" type="multinuc" parent="251" relname="joint-other"/>
+		<group id="251" type="multinuc" parent="245" relname="context-background"/>
+		<group id="252" type="multinuc" parent="254" relname="joint-sequence"/>
+		<group id="253" type="span" parent="254" relname="joint-sequence"/>
+		<group id="254" type="multinuc" parent="259" relname="joint-sequence"/>
+		<group id="255" type="span" parent="258" relname="joint-sequence"/>
+		<group id="256" type="span" parent="109" relname="context-circumstance"/>
+		<group id="257" type="span" parent="258" relname="joint-sequence"/>
+		<group id="258" type="multinuc" parent="259" relname="joint-sequence"/>
+		<group id="259" type="multinuc" />
+		<group id="260" type="multinuc" parent="362" relname="span"/>
+		<group id="261" type="multinuc" parent="360" relname="span"/>
+		<group id="262" type="span" parent="99" relname="attribution-positive"/>
+		<group id="263" type="span" parent="100" relname="topic-question"/>
+		<group id="264" type="span" parent="359" relname="span"/>
+		<group id="265" type="multinuc" parent="356" relname="span"/>
+		<group id="266" type="span" parent="355" relname="context-background"/>
+		<group id="267" type="span" parent="356" relname="causal-cause"/>
+		<group id="268" type="span" parent="357" relname="context-background"/>
+		<group id="269" type="multinuc" parent="290" relname="joint-sequence"/>
+		<group id="270" type="span" parent="271" relname="same-unit"/>
+		<group id="271" type="multinuc" parent="272" relname="joint-sequence"/>
+		<group id="272" type="multinuc" parent="282" relname="joint-sequence"/>
+		<group id="273" type="multinuc" parent="275" relname="joint-sequence"/>
+		<group id="274" type="span" parent="275" relname="joint-sequence"/>
+		<group id="275" type="multinuc" parent="282" relname="joint-sequence"/>
+		<group id="276" type="span" parent="278" relname="span"/>
+		<group id="277" type="span" parent="276" relname="topic-solutionhood"/>
+		<group id="278" type="span" parent="353" relname="restatement-partial"/>
+		<group id="279" type="span" parent="70" relname="context-circumstance"/>
+		<group id="280" type="multinuc" parent="281" relname="span"/>
+		<group id="281" type="span" parent="352" relname="topic-question"/>
+		<group id="282" type="multinuc" parent="285" relname="joint-sequence"/>
+		<group id="283" type="span" parent="284" relname="joint-sequence"/>
+		<group id="284" type="multinuc" parent="285" relname="joint-sequence"/>
+		<group id="285" type="multinuc" parent="289" relname="joint-sequence"/>
+		<group id="286" type="span" parent="287" relname="same-unit"/>
+		<group id="287" type="multinuc" parent="288" relname="span"/>
+		<group id="288" type="span" parent="289" relname="joint-sequence"/>
+		<group id="289" type="multinuc" />
+		<group id="290" type="multinuc" parent="327" relname="joint-sequence"/>
+		<group id="291" type="multinuc" parent="349" relname="causal-result"/>
+		<group id="292" type="multinuc" parent="348" relname="elaboration-additional"/>
+		<group id="293" type="span" parent="294" relname="same-unit"/>
+		<group id="294" type="multinuc" parent="295" relname="span"/>
+		<group id="295" type="span" parent="297" relname="span"/>
+		<group id="296" type="span" parent="295" relname="topic-question"/>
+		<group id="297" type="span" parent="346" relname="topic-solutionhood"/>
+		<group id="298" type="span" parent="299" relname="span"/>
+		<group id="299" type="span" parent="304" relname="span"/>
+		<group id="300" type="span" parent="303" relname="context-background"/>
+		<group id="301" type="span" parent="302" relname="context-circumstance"/>
+		<group id="302" type="span" parent="303" relname="span"/>
+		<group id="303" type="span" parent="345" relname="span"/>
+		<group id="304" type="span" parent="347" relname="explanation-motivation"/>
+		<group id="305" type="multinuc" parent="311" relname="span"/>
+		<group id="306" type="span" parent="307" relname="span"/>
+		<group id="307" type="span" parent="308" relname="span"/>
+		<group id="308" type="span" parent="310" relname="span"/>
+		<group id="309" type="span" parent="343" relname="same-unit"/>
+		<group id="310" type="span" parent="305" relname="causal-cause"/>
+		<group id="311" type="span" parent="313" relname="span"/>
+		<group id="312" type="multinuc" parent="311" relname="context-background"/>
+		<group id="313" type="span" parent="314" relname="span"/>
+		<group id="314" type="span" parent="316" relname="span"/>
+		<group id="315" type="span" parent="314" relname="topic-question"/>
+		<group id="316" type="span" parent="323" relname="span"/>
+		<group id="317" type="multinuc" parent="318" relname="joint-sequence"/>
+		<group id="318" type="multinuc" parent="319" relname="span"/>
+		<group id="319" type="span" parent="344" relname="joint-sequence"/>
+		<group id="320" type="multinuc" parent="19" relname="elaboration-attribute"/>
+		<group id="321" type="span" parent="322" relname="adversative-contrast"/>
+		<group id="322" type="multinuc" parent="325" relname="context-background"/>
+		<group id="323" type="span" />
+		<group id="324" type="span" parent="325" relname="span"/>
+		<group id="325" type="span" parent="326" relname="span"/>
+		<group id="326" type="span" parent="344" relname="joint-sequence"/>
+		<group id="327" type="multinuc" parent="333" relname="span"/>
+		<group id="328" type="span" parent="330" relname="same-unit"/>
+		<group id="329" type="span" parent="330" relname="same-unit"/>
+		<group id="330" type="multinuc" parent="332" relname="joint-list"/>
+		<group id="331" type="multinuc" parent="332" relname="joint-list"/>
+		<group id="332" type="multinuc" parent="341" relname="span"/>
+		<group id="333" type="span" parent="337" relname="span"/>
+		<group id="334" type="span" parent="335" relname="joint-list"/>
+		<group id="335" type="multinuc" parent="336" relname="elaboration-additional"/>
+		<group id="336" type="span" parent="340" relname="span"/>
+		<group id="337" type="span" parent="338" relname="span"/>
+		<group id="338" type="span" parent="339" relname="span"/>
+		<group id="339" type="span" />
+		<group id="340" type="span" parent="332" relname="context-background"/>
+		<group id="341" type="span" />
+		<group id="342" type="span" parent="331" relname="same-unit"/>
+		<group id="343" type="multinuc" parent="308" relname="causal-cause"/>
+		<group id="344" type="multinuc" parent="316" relname="context-background"/>
+		<group id="345" type="span" parent="299" relname="topic-question"/>
+		<group id="346" type="span" parent="347" relname="span"/>
+		<group id="347" type="span" parent="348" relname="span"/>
+		<group id="348" type="span" parent="349" relname="span"/>
+		<group id="349" type="span" parent="350" relname="span"/>
+		<group id="350" type="span" />
+		<group id="351" type="span" parent="280" relname="attribution-positive"/>
+		<group id="352" type="span" parent="353" relname="span"/>
+		<group id="353" type="span" parent="354" relname="span"/>
+		<group id="354" type="span" parent="282" relname="joint-sequence"/>
+		<group id="355" type="span" parent="267" relname="span"/>
+		<group id="356" type="span" parent="357" relname="span"/>
+		<group id="357" type="span" parent="358" relname="span"/>
+		<group id="358" type="span" parent="359" relname="context-background"/>
+		<group id="359" type="span" parent="364" relname="span"/>
+		<group id="360" type="span" parent="363" relname="joint-list"/>
+		<group id="361" type="span" parent="261" relname="elaboration-additional"/>
+		<group id="362" type="span" parent="363" relname="joint-list"/>
+		<group id="363" type="multinuc" parent="264" relname="elaboration-additional"/>
+		<group id="364" type="span" />
+		<group id="365" type="span" parent="252" relname="same-unit"/>
+		<group id="366" type="span" parent="123" relname="elaboration-attribute"/>
+		<group id="367" type="span" parent="246" relname="joint-sequence"/>
+		<secedges>
+			<secedge id="324-15" source="324" target="15" relname="joint-list"/>
+			<secedge id="315-325" source="315" target="325" relname="causal-result"/>
+			<secedge id="74-73" source="74" target="73" relname="joint-sequence"/>
+			<secedge id="100-261" source="100" target="261" relname="contingency-condition"/>
+		</secedges>
+		<signals>
+			<signal source="334" type="semantic" subtype="lexical_chain" tokens="31,32,33,40,41"/>
+			<signal source="334" type="dm" subtype="dm" tokens="38"/>
+			<signal source="330" type="dm" subtype="dm" tokens="80"/>
+			<signal source="324-15" type="orphan" subtype="orphan" tokens="115"/>
+			<signal source="321" type="dm" subtype="dm" tokens="135"/>
+			<signal source="21" type="dm" subtype="dm" tokens="150"/>
+			<signal source="319" type="dm" subtype="dm" tokens="158"/>
+			<signal source="317" type="dm" subtype="dm" tokens="170"/>
+			<signal source="25" type="dm" subtype="dm" tokens="179"/>
+			<signal source="315-325" type="orphan" subtype="orphan" tokens="183"/>
+			<signal source="30" type="dm" subtype="dm" tokens="215"/>
+			<signal source="32" type="dm" subtype="dm" tokens="232"/>
+			<signal source="343" type="dm" subtype="dm" tokens="244"/>
+			<signal source="310" type="dm" subtype="dm" tokens="261"/>
+			<signal source="39" type="dm" subtype="dm" tokens="266"/>
+			<signal source="44" type="dm" subtype="dm" tokens="307"/>
+			<signal source="47" type="dm" subtype="dm" tokens="324"/>
+			<signal source="53" type="dm" subtype="dm" tokens="355,381"/>
+			<signal source="297" type="dm" subtype="dm" tokens="395"/>
+			<signal source="56" type="dm" subtype="dm" tokens="401"/>
+			<signal source="292" type="dm" subtype="dm" tokens="412"/>
+			<signal source="58" type="dm" subtype="dm" tokens="423"/>
+			<signal source="60" type="dm" subtype="dm" tokens="439"/>
+			<signal source="61" type="dm" subtype="dm" tokens="448"/>
+			<signal source="63" type="dm" subtype="dm" tokens="463"/>
+			<signal source="283" type="dm" subtype="dm" tokens="497"/>
+			<signal source="67" type="dm" subtype="dm" tokens="502,503"/>
+			<signal source="279" type="dm" subtype="dm" tokens="527"/>
+			<signal source="74-73" type="orphan" subtype="orphan" tokens="545"/>
+			<signal source="77" type="semantic" subtype="negation" tokens="566"/>
+			<signal source="275" type="dm" subtype="dm" tokens="578"/>
+			<signal source="80" type="dm" subtype="dm" tokens="587"/>
+			<signal source="273" type="dm" subtype="dm" tokens="592"/>
+			<signal source="82" type="dm" subtype="dm" tokens="597"/>
+			<signal source="272" type="dm" subtype="dm" tokens="606"/>
+			<signal source="271" type="dm" subtype="dm" tokens="623"/>
+			<signal source="91" type="dm" subtype="dm" tokens="664"/>
+			<signal source="96" type="dm" subtype="dm" tokens="703"/>
+			<signal source="97" type="dm" subtype="dm" tokens="709"/>
+			<signal source="100-261" type="orphan" subtype="orphan" tokens="738"/>
+			<signal source="102" type="dm" subtype="dm" tokens="744"/>
+			<signal source="361" type="lexical" subtype="indicative_word" tokens="753"/>
+			<signal source="104" type="dm" subtype="dm" tokens="758"/>
+			<signal source="104" type="dm" subtype="dm" tokens="759"/>
+			<signal source="107" type="dm" subtype="dm" tokens="781"/>
+			<signal source="108" type="dm" subtype="dm" tokens="788"/>
+			<signal source="108" type="dm" subtype="dm" tokens="789"/>
+			<signal source="256" type="dm" subtype="dm" tokens="805"/>
+			<signal source="255" type="dm" subtype="dm" tokens="815"/>
+			<signal source="113" type="dm" subtype="dm" tokens="821"/>
+			<signal source="252" type="dm" subtype="dm" tokens="836"/>
+			<signal source="122" type="dm" subtype="dm" tokens="879"/>
+			<signal source="126" type="dm" subtype="dm" tokens="914"/>
+		</signals>
+	</body>
+</rst>
