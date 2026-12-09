@@ -132,7 +132,8 @@ const documentRowPropsAreEqual = (prevProps, nextProps) => {
     prevProps.isStatusMenuOpen === nextProps.isStatusMenuOpen &&
     prevProps.isSavingStatus === nextProps.isSavingStatus &&
     prevProps.isSavingAssigned === nextProps.isSavingAssigned &&
-    prevProps.editorLabelByMode === nextProps.editorLabelByMode
+    prevProps.editorLabelByMode === nextProps.editorLabelByMode &&
+    prevProps.baseUsernames === nextProps.baseUsernames
   );
 };
 
