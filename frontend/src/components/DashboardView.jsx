@@ -512,7 +512,12 @@ export default function DashboardView({ apiCall, user, openDoc, projectName, isN
     const filtered = visibleDocuments.filter((doc) => {
       return Object.entries(columnFilters).every(([field, filterValue]) => {
         if (!filterValue) return true;
-        return normalizedValue(getDocumentFieldValue(doc, field)).includes(normalizedValue(filterValue));
+        const rawFilter = String(filterValue);
+        // A filter wrapped in straight double quotes requires a case-sensitive exact match.
+        if (rawFilter.length >= 2 && rawFilter.startsWith('"') && rawFilter.endsWith('"')) {
+          return String(getDocumentFieldValue(doc, field)) === rawFilter.slice(1, -1);
+        }
+        return normalizedValue(getDocumentFieldValue(doc, field)).includes(normalizedValue(rawFilter));
       });
     });
 
@@ -698,7 +703,7 @@ export default function DashboardView({ apiCall, user, openDoc, projectName, isN
             </tr>
             <tr className="border-t border-slate-200">
               <th className="p-2">
-                <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder="Filter ID" value={columnFilters.id} onChange={(e) => handleFilterChange('id', e.target.value)} />
+                <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder='Filter ID ("exact"/substring)' value={columnFilters.id} onChange={(e) => handleFilterChange('id', e.target.value)} />
               </th>
               <th className="p-2">
                 <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder="Filter corpus" value={columnFilters.corpus} onChange={(e) => handleFilterChange('corpus', e.target.value)} />
