@@ -172,6 +172,7 @@
 
 .rstweb-root select.rst_rel { width: 70px; background-color: white; }
 .rstweb-root select.rst_rel option { color: red; background-color: white; }
+.rstweb-root .rst_rel_label { font-family: sans-serif; font-size: 9pt; }
 
 .rstweb-root .minibtn {
   z-index: 120;

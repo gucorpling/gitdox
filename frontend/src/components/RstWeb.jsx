@@ -4,7 +4,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Undo2, Redo2, Highlighter, EyeOff, Upload, Download } from 'lucide-react';
+import { Undo2, Redo2, Highlighter, Eye, EyeOff, Upload, Download } from 'lucide-react';
 import { parseSocialCalc, serializeSocialCalc, withWords } from './rstweb/rst-io';
 import { parseRs4, serializeRs4, fitRs4Import } from './rstweb/rs4';
 import { normalizeRstConfig, relationLabel, relationStyle } from './rstweb/rst-config';
@@ -45,18 +45,18 @@ function EdgeBands({ canvasRef }) {
 const EDGE_BAND = 48;
 const EDGE_SPEED = 18;
 
-function NodeButtons({ id, label, dispatch, onDragStart, onShowId, cfg }) {
+function NodeButtons({ id, label, dispatch, onDragStart, onShowId, cfg, hideUi }) {
   return (
     <table className="btn_tb">
       <tbody>
         <tr>
-          <td rowSpan={cfg.disableMultinucs ? 1 : 2}><button type="button" title="unlink this node" className="minibtn" onClick={() => dispatch({ type: 'unlink', id })}>X</button></td>
-          <td rowSpan={cfg.disableMultinucs ? 1 : 2}><span className="num_id" onPointerDown={(e) => onDragStart(e, id)} onDoubleClick={() => onShowId(id)}>{label}</span></td>
-          {!cfg.disableSpans && (
+          {!hideUi && <td rowSpan={cfg.disableMultinucs ? 1 : 2}><button type="button" title="unlink this node" className="minibtn" onClick={() => dispatch({ type: 'unlink', id })}>X</button></td>}
+          <td rowSpan={hideUi || cfg.disableMultinucs ? 1 : 2}><span className="num_id" onPointerDown={(e) => onDragStart(e, id)} onDoubleClick={() => onShowId(id)}>{label}</span></td>
+          {!hideUi && !cfg.disableSpans && (
             <td><button type="button" title="add span above" className="minibtn" onClick={() => dispatch({ type: 'insertSpan', id })}>T</button></td>
           )}
         </tr>
-        {!cfg.disableMultinucs && (
+        {!hideUi && !cfg.disableMultinucs && (
           <tr>
             <td><button type="button" title="add multinuc above" className="minibtn" onClick={() => dispatch({ type: 'insertMultinuc', id })}>{'\u039b'}</button></td>
           </tr>
@@ -70,7 +70,7 @@ function NodeButtons({ id, label, dispatch, onDragStart, onShowId, cfg }) {
 const signalTarget = (edge) => (edge.kind === 'secedge' ? edge.target : undefined);
 const signalsOf = (signals, edge) => signals.filter((s) => s.source === edge.source && s.target === signalTarget(edge));
 
-function EdgeLabel({ edge, cfg, signals, dispatch, active, onSignals, onHover }) {
+function EdgeLabel({ edge, cfg, signals, dispatch, active, onSignals, onHover, hideUi }) {
   const secondary = edge.kind === 'secedge';
   const options = relationOptions(cfg, edge.kind);
   if (edge.relname && !options.some((o) => o.value === edge.relname)) options.push({ value: edge.relname, label: relationLabel(cfg, edge.relname) });
@@ -86,16 +86,18 @@ function EdgeLabel({ edge, cfg, signals, dispatch, active, onSignals, onHover })
       onMouseEnter={() => onHover(edge)}
       onMouseLeave={() => onHover(null)}
     >
-      {signalsEnabled && (
+      {!hideUi && signalsEnabled && (
         <button type="button" title="add signals" className={signalCount ? 'minibtn minibtn--with-signals' : 'minibtn'} onClick={() => onSignals(edge)}>
           {signalCount || 'S'}
         </button>
       )}
-      {secondary && (
+      {!hideUi && secondary && (
         <button type="button" title="unlink secondary edge" className="minibtn closer"
           onClick={() => dispatch({ type: 'removeSecedge', source: edge.source, target: edge.target })}>X</button>
       )}
-      <select
+      {hideUi ? (
+        <span className="rst_rel_label" style={{ color, backgroundColor }}>{(options.find((option) => option.value === (edge.relname ?? '')) ?? options[0])?.label}</span>
+      ) : <select
         className="rst_rel"
         value={edge.relname ?? ''}
         style={{ color, backgroundImage: `linear-gradient(${backgroundColor}, ${backgroundColor})`, ...(secondary ? { width: 50, height: 18 } : {}) }}
@@ -104,7 +106,7 @@ function EdgeLabel({ edge, cfg, signals, dispatch, active, onSignals, onHover })
           : { type: 'setRelation', id: edge.source, relname: e.target.value })}
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      </select>}
     </div>
   );
 }
@@ -149,6 +151,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
   const layout = useMemo(() => (model ? computeLayout(model, cfg) : null), [model, cfg]);
   const edges = useMemo(() => (model ? buildEdgeSpecs(model, cfg, layout) : []), [model, cfg, layout]);
 
+  const [hideUi, setHideUi] = useState(false);
   const [edgeLayer] = useState(createEdgeLayer);
   const { overlays } = useSyncExternalStore(edgeLayer.subscribe, edgeLayer.getSnapshot);
   const innerRef = useRef(null);
@@ -158,7 +161,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
     if (element) edgeLayer.attach(element);
     else edgeLayer.detach();
   }, [edgeLayer]);
-  useLayoutEffect(() => { edgeLayer.setEdges(edges); }, [edgeLayer, edges]);
+  useLayoutEffect(() => { edgeLayer.setEdges(edges); }, [edgeLayer, edges, hideUi]);
 
   // Signals: the drawer edits those of one relation; hovering a relation, or "show all", highlights their words
   const signalsEnabled = cfg.signalUi;
@@ -401,6 +404,9 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
             {showAll ? <EyeOff size={14} /> : <Highlighter size={14} />} {showAll ? 'Hide Signal Tokens' : 'Show All Signal Tokens'}
           </button>
         )}
+        <button type="button" disabled={drawerOpen} onClick={() => setHideUi((hidden) => !hidden)} aria-pressed={hideUi}>
+          {hideUi ? <Eye size={14} /> : <EyeOff size={14} />} {hideUi ? 'Show UI' : 'Hide UI'}
+        </button>
         {canUseRs4 && (
           <>
             <button type="button" disabled={drawerOpen || notice !== null} onClick={openExport} title="Show the analysis as rstWeb .rs4 XML to copy"><Upload size={14} /> Export rs4</button>
@@ -425,7 +431,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
               return (
                 <div key={`edu${edu.id}`} data-rst-node={edu.id} className={`edu${drawerOpen ? ' edu--clickable' : ''}${invalid.has(edu.id) ? ' rstweb-invalid' : ''}`} title={invalid.get(edu.id) || undefined} style={{ left: box.x, top: box.y, width: box.width }}>
                   <div className="whisker" style={{ width: box.width }} />
-                  <div className="edu_num_cont"><NodeButtons id={edu.id} label={`\u00a0${edu.id}\u00a0`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} /></div>
+                  <div className="edu_num_cont"><NodeButtons id={edu.id} label={`\u00a0${edu.id}\u00a0`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} /></div>
                   {sheet.tokens.slice(edu.start, edu.end).map((token, i) => (
                     <React.Fragment key={edu.start + i}>
                       <span className={tokenClass(edu.start + i + 1)} {...tokenEvents(edu.start + i + 1)}>{token.text}</span>{' '}
@@ -447,7 +453,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
                 const box = nodes.get(group.id);
                 return (
                   <div key={`group-control${group.id}`} data-rst-node={group.id} className={`num_cont${invalid.has(group.id) ? ' rstweb-invalid' : ''}`} title={invalid.get(group.id) || undefined} style={{ position: 'absolute', left: box.anchorX, top: box.anchorY, zIndex: box.z }}>
-                    <NodeButtons id={group.id} label={`${box.left}-${box.right}`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} />
+                    <NodeButtons id={group.id} label={`${box.left}-${box.right}`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} />
                   </div>
                 );
               })}
@@ -461,6 +467,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
                 active={drawer !== null && drawer.source === edge.source && drawer.target === signalTarget(edge)}
                 onSignals={openDrawer}
                 onHover={setHover}
+                hideUi={hideUi}
               />,
               overlays.get(edge.key),
               edge.key
