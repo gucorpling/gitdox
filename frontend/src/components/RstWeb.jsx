@@ -444,7 +444,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
               const box = nodes.get(group.id);
               return (
                 <div key={`group${group.id}`} className="group" style={{ left: box.x, width: box.width, top: box.y, zIndex: 1 }}>
-                  <div className="whisker" />
+                  <div className="whisker" style={{ width: box.width }} />
                 </div>
               );
             })}
