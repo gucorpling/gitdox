@@ -9,7 +9,7 @@ after a Segmenter edit simply leave the affected EDUs out of the graph until the
 
 Checks (rule key; rule operator is always "!exists", i.e. the pathology must not occur), ported from legacy rstWeb:
   empty_hierarchy   a span with a single span child, a span with a multinuc nucleus and no satellites (neither on the
-                    span nor on the multinuc itself),
+                    span nor on the multinuc itself), or a multinuc without satellites that has a span parent, or
                     an EDU related to a span by "span" with no satellites of its own
   multiple_flat     a span or EDU with two or more satellites (non-"span" relation children) - too little hierarchy
   missing_hierarchy a node with an RST child whose parent is not a span joined by a "span" relation
@@ -135,10 +135,14 @@ def _empty_hierarchy(graph: RstGraph) -> List[_Node]:
         kids = graph.children[node.id]
         if node.kind == "span":
             has_satellite = any(graph.relation_type(child.relname) == "rst" for child in kids)
+            only_child_of_span = (
+                node.relname == "span" and node.parent is not None
+                and graph.nodes[node.parent].kind == "span" and len(graph.children[node.parent]) == 1
+            )
             for child in kids:
                 if child.kind == "span" and child.relname == "span" and len(graph.children[child.id]) == 1:
                     flagged[child.id] = child
-                elif (child.kind == "multinuc" and child.relname == "span" and not has_satellite
+                elif (child.kind == "multinuc" and child.relname == "span" and (not has_satellite or only_child_of_span)
                       and not any(graph.relation_type(c.relname) == "rst" for c in graph.children[child.id])):
                     flagged[child.id] = child
         if node.kind == "edu" and node.relname == "span" and node.id in graph.attached and not kids:

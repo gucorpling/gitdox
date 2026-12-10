@@ -54,6 +54,8 @@ def test_empty_span_chain():
     [
         (["1:joint:4", "2:joint:4", "3:evidence:5"], ["4:multinuc:span:5", "5:span"], []),
         (["1:joint:4", "2:joint:4", "3:evidence:4"], ["4:multinuc:span:5", "5:span"], []),
+        (["1:joint:5", "2:joint:5", "3:evidence:5", "4:evidence:6"],
+         ["5:multinuc:span:6", "6:span"], []),
         (["1:joint:4", "2:joint:4", "3"], ["4:multinuc:span:5", "5:span"], [4]),
         (["1:joint:4", "2:joint:4", "3:joint:5"], ["4:multinuc:span:5", "5:span"], [4]),
         (["1:joint:4", "2:joint:4", "3"], ["4:multinuc:elaboration:5", "5:span"], []),
@@ -78,6 +80,28 @@ def _rs4_input(name):
         el.get("name") for el in root.findall("./header/relations/rel[@type='multinuc']")
     ]}}}
     return edus, nodes, config
+
+
+def test_empty_hierarchy_multinuc_from_rs4():
+    edus, nodes, config = _rs4_input("multinuc_empty_hierarchy.rs4")
+    result = run_all_validations(sheet(edus, nodes), "spreadsheet", {}, RULES, config=config)[0]
+    assert result["nodes"] == [6]
+    assert result["violations"] == ["C3"]
+
+
+@pytest.mark.parametrize("change", ["sibling", "non_span_parent", "non_span_relation", "multinuc_satellite"])
+def test_empty_hierarchy_multinuc_from_rs4_requires_redundant_parent(change):
+    edus, nodes, config = _rs4_input("multinuc_empty_hierarchy.rs4")
+    if change == "sibling":
+        nodes.append("9:span:elaboration-additional:7")
+    elif change == "non_span_parent":
+        nodes[nodes.index("7:span")] = "7:multinuc"
+    elif change == "non_span_relation":
+        nodes[nodes.index("8:span:span:7")] = "8:span:elaboration-additional:7"
+    else:
+        nodes.append("9:span:elaboration-additional:6")
+    result = run_all_validations(sheet(edus, nodes), "spreadsheet", {}, RULES, config=config)[0]
+    assert 6 not in result["nodes"]
 
 
 def test_empty_hierarchy_multinuc_satellite_from_rs4():
