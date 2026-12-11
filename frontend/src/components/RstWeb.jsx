@@ -9,7 +9,7 @@ import { parseSocialCalc, serializeSocialCalc, withWords } from './rstweb/rst-io
 import { parseRs4, serializeRs4, fitRs4Import } from './rstweb/rs4';
 import { normalizeRstConfig, relationLabel, relationStyle } from './rstweb/rst-config';
 import { computeLayout } from './rstweb/rst-model';
-import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex } from './rstweb/rst-edges';
+import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex, signalColorStyle } from './rstweb/rst-edges';
 import { createEdgeLayer } from './rstweb/edge-layer';
 import { createRstState, makeRstReducer, canUndo, canRedo, synchronizeRstState } from './rstweb/rst-state';
 import { rstValidationByNode } from './rstweb/rst-validation';
@@ -434,7 +434,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
                   <div className="edu_num_cont"><NodeButtons id={edu.id} label={`\u00a0${edu.id}\u00a0`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} /></div>
                   {sheet.tokens.slice(edu.start, edu.end).map((token, i) => (
                     <React.Fragment key={edu.start + i}>
-                      <span className={tokenClass(edu.start + i + 1)} {...tokenEvents(edu.start + i + 1)}>{token.text}</span>{' '}
+                      <span className={tokenClass(edu.start + i + 1)} style={!drawer && showAll ? signalColorStyle(cfg, lastSignalType.get(edu.start + i + 1)) : undefined} {...tokenEvents(edu.start + i + 1)}>{token.text}</span>{' '}
                     </React.Fragment>
                   ))}
                 </div>

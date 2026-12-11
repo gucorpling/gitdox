@@ -10,7 +10,7 @@ import {
   getNode, childrenOf, computeLayout
 } from './rst-model.js';
 import { createRstState, makeRstReducer, canUndo, canRedo } from './rst-state.js';
-import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex } from './rst-edges.js';
+import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex, signalColorStyle } from './rst-edges.js';
 import { isRstValidationCurrent, rstValidationByNode } from './rst-validation.js';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'examples');
@@ -267,4 +267,13 @@ test('signal helpers: default signal and colour index follow the inventory order
   assert.equal(signalColorIndex(cfg, 'dm'), 1);
   assert.equal(signalColorIndex(cfg, 'graphical'), 2);
   assert.equal(signalColorIndex(cfg, 'unknown'), 0);
+});
+
+test('signal color overrides are optional and keyed by major type', () => {
+  const cfg = normalizeRstConfig({ signal_types: { dm: ['dm'], orphan: ['orphan'], syntactic: ['relative_clause'] }, signal_colors: { dm: ' red ', syntactic: '#00ffff', orphan: null } });
+  assert.deepEqual(signalColorStyle(cfg, 'dm'), { '--signal-color': 'red' });
+  assert.deepEqual(signalColorStyle(cfg, 'syntactic'), { '--signal-color': '#00ffff' });
+  assert.equal(signalColorStyle(cfg, 'orphan'), undefined);
+  assert.equal(signalColorStyle(normalizeRstConfig({}), 'dm'), undefined);
+  assert.equal(signalColorIndex(cfg, 'orphan'), 2);
 });

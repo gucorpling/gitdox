@@ -45,6 +45,7 @@ export function normalizeRstConfig(config) {
     defaultRst: chosen('default_rst', relations.rst) ?? 'elaboration-additional',
     defaultMultinuc: chosen('default_multinuc', relations.multinuc) ?? 'joint-other',
     signalTypes,
+    signalColors: Object.fromEntries(Object.entries(config?.signal_colors || {}).filter(([, color]) => typeof color === 'string' && color.trim()).map(([type, color]) => [type, color.trim()])),
     // Entries can be a short name or [short name, font color, background color]
     labels: Object.fromEntries(Object.entries(config?.relation_labels || {}).map(([name, value]) => {
       const [label, color, backgroundColor] = Array.isArray(value) ? value : [value];

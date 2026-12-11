@@ -259,6 +259,8 @@
 .rstweb-root .tok--highlighted-by-button.signal-type-18 { --rgb: 255,0,255; }
 .rstweb-root .tok--highlighted-by-button.signal-type-19 { --rgb: 255,0,255; }
 .rstweb-root .tok--highlighted-by-button.signal-type-20 { --rgb: 255,0,255; }
+.rstweb-root .tok--highlighted-by-button[style*="--signal-color"] { background-color: color-mix(in srgb, var(--signal-color) 20%, transparent); }
+.rstweb-root .tok--highlighted.signal-color[style*="--signal-color"] { background-color: color-mix(in srgb, var(--signal-color) 80%, transparent) !important; }
 
 .rstweb-root .signal-drawer {
   flex: none;

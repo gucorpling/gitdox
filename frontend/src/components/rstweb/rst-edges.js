@@ -65,3 +65,8 @@ export function signalColorIndex(cfg, type) {
   const index = Object.keys(cfg.signalTypes).indexOf(type);
   return index < 0 ? 0 : (index % COLORS) + 1;
 }
+
+export function signalColorStyle(cfg, type) {
+  const color = cfg.signalColors[type];
+  return color && (typeof CSS === 'undefined' || CSS.supports('color', color)) ? { '--signal-color': color } : undefined;
+}
