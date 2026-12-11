@@ -140,7 +140,7 @@ rstweb:  # RST / eRST discourse tree editor (reads EDUs from the segmenter's edu
   disable_multinucs: false  # No multinuclear buttons
   disable_secedge: false  # No eRST secondary edges (same effect as secedge: "")
   use_signals: true  # Shows (S) buttons on nodes and turns on signal coloring by default (false has the same effect as signal: ""; needs signal_types)
-  # signal_colors: {dm: "red", orphan: "blue", syntactic: "cyan"}  # Optional CSS colors by major signal type; omitted types keep their default colors. Quote hex colors.
+  # signal_colors: {dm: "#FF0000", orphan: "#0000FF", syntactic: "#00FFFF", semantic: "#00FF00", morphological: "#808000", numerical: "#FF00FF", reference: "#045DA1", lexical: "#FFA500", graphical: "#FFFF00", unsure: "#800080"}  # Defaults; override any subset with CSS colors. Quote hex colors.
   # default_rst: elaboration-additional  # Relation given to newly attached satellites (default: alphabetically first of rst)
   # default_multinuc: joint-other  # Relation given to new multinuc children (default: alphabetically first of multinuc)
   relations:  # The single relation inventory of this project. The names "span" and "multinuc" are built into the format and cannot be used or changed; only the labels below are configurable

@@ -7,6 +7,12 @@
 
 const DEFAULT_COLUMNS = { words: 'tok', edu: 'edu', node: 'node', secedge: 'secedge', signal: 'signal' };
 
+const DEFAULT_SIGNAL_COLORS = {
+  dm: '#FF0000', orphan: '#0000FF', syntactic: '#00FFFF', semantic: '#00FF00',
+  morphological: '#808000', numerical: '#FF00FF', reference: '#045DA1', lexical: '#FFA500',
+  graphical: '#FFFF00', unsure: '#800080'
+};
+
 const RESERVED = ['span', 'multinuc'];
 
 const toList = (v) => {
@@ -45,7 +51,7 @@ export function normalizeRstConfig(config) {
     defaultRst: chosen('default_rst', relations.rst) ?? 'elaboration-additional',
     defaultMultinuc: chosen('default_multinuc', relations.multinuc) ?? 'joint-other',
     signalTypes,
-    signalColors: Object.fromEntries(Object.entries(config?.signal_colors || {}).filter(([, color]) => typeof color === 'string' && color.trim()).map(([type, color]) => [type, color.trim()])),
+    signalColors: { ...DEFAULT_SIGNAL_COLORS, ...Object.fromEntries(Object.entries(config?.signal_colors || {}).filter(([, color]) => typeof color === 'string' && color.trim()).map(([type, color]) => [type, color.trim()])) },
     // Entries can be a short name or [short name, font color, background color]
     labels: Object.fromEntries(Object.entries(config?.relation_labels || {}).map(([name, value]) => {
       const [label, color, backgroundColor] = Array.isArray(value) ? value : [value];

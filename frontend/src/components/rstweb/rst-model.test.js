@@ -273,7 +273,22 @@ test('signal color overrides are optional and keyed by major type', () => {
   const cfg = normalizeRstConfig({ signal_types: { dm: ['dm'], orphan: ['orphan'], syntactic: ['relative_clause'] }, signal_colors: { dm: ' red ', syntactic: '#00ffff', orphan: null } });
   assert.deepEqual(signalColorStyle(cfg, 'dm'), { '--signal-color': 'red' });
   assert.deepEqual(signalColorStyle(cfg, 'syntactic'), { '--signal-color': '#00ffff' });
-  assert.equal(signalColorStyle(cfg, 'orphan'), undefined);
-  assert.equal(signalColorStyle(normalizeRstConfig({}), 'dm'), undefined);
+  assert.deepEqual(signalColorStyle(cfg, 'orphan'), { '--signal-color': '#0000FF' });
+  assert.equal(signalColorStyle(cfg, 'other'), undefined);
   assert.equal(signalColorIndex(cfg, 'orphan'), 2);
+});
+
+test('default signal colors follow major types regardless of inventory order', () => {
+  const expected = {
+    dm: '#FF0000', orphan: '#0000FF', syntactic: '#00FFFF', semantic: '#00FF00',
+    morphological: '#808000', numerical: '#FF00FF', reference: '#045DA1', lexical: '#FFA500',
+    graphical: '#FFFF00', unsure: '#800080'
+  };
+  const cfg = normalizeRstConfig({ signal_types: { syntactic: [], dm: [], custom: [] } });
+  assert.deepEqual(cfg.signalColors, expected);
+  for (const [type, color] of Object.entries(expected)) {
+    assert.deepEqual(signalColorStyle(cfg, type), { '--signal-color': color });
+  }
+  assert.equal(signalColorStyle(cfg, 'custom'), undefined);
+  assert.equal(signalColorIndex(cfg, 'custom'), 3);
 });
