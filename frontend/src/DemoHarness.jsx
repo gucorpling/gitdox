@@ -15,7 +15,6 @@ import Segmenter from './components/Segmenter';
 import RstWeb from './components/RstWeb';
 
 import {SAMPLE_SOCIALCALC, SAMPLE_XML} from './demo-data.js';
-import RST_SAMPLE from './components/rstweb/examples/signals.socialcalc?raw';
 
 // --- 1. MOCK DATA & CONFIGS ---
 
@@ -254,7 +253,7 @@ function SegmenterAdapter({ content, config, rstConfig, onChange, fontFamily }) 
 function RstWebAdapter({ content, config, onChange, fontFamily }) {
   return (
     <div className="flex-1 min-h-0 w-full bg-white overflow-auto" style={fontFamily ? { fontFamily } : undefined}>
-      <RstWeb value={content} config={config} onChange={onChange} />
+      <RstWeb value={content} config={config} onChange={onChange} user={{ adminlevel: 3 }} allowDocumentReplacement />
     </div>
   );
 }
@@ -277,7 +276,7 @@ export default function WidgetDemoHarness() {
   const [activeWidget, setActiveWidget] = useState(getInitialWidget);
   
   // Sandbox State
-  const [contentSocialCalc, setContentSocialCalc] = useState(() => (getInitialWidget() === 'rstweb' ? RST_SAMPLE : SAMPLE_SOCIALCALC));
+  const [contentSocialCalc, setContentSocialCalc] = useState(SAMPLE_SOCIALCALC);
   const [contentXml, setContentXml] = useState(SAMPLE_XML);
   const [format, setFormat] = useState('socialcalc'); 
   const [config, setConfig] = useState(INITIAL_CONFIG);
@@ -321,7 +320,7 @@ export default function WidgetDemoHarness() {
 
   const handleReset = () => {
     if (confirm("Discard changes and reload sample data?")) {
-      setContentSocialCalc(activeWidget === 'rstweb' ? RST_SAMPLE : SAMPLE_SOCIALCALC);
+      setContentSocialCalc(SAMPLE_SOCIALCALC);
       setContentXml(SAMPLE_XML);
       setFormat('socialcalc');
       setResetKey(k => k + 1); 

@@ -94,7 +94,7 @@ export function fitRs4Import(imported, tokenTexts, model, { adoptEdus = false, c
   const docEnds = ends(tokenTexts);
   const rsEnds = ends(imported.words);
   if (docEnds.at(-1) !== rsEnds.at(-1) || squash(imported.words.join('')) !== squash(tokenTexts.join(''))) {
-    return { error: 'The text of the rs4 file differs from the text of the document.' };
+    return { mismatch: true, error: 'The text of the rs4 file differs from the text of the document.' };
   }
   // 1-based rs4 word number -> 1-based document token number, by the character offset of the word's first character
   const toDoc = (n) => {
@@ -111,7 +111,7 @@ export function fitRs4Import(imported, tokenTexts, model, { adoptEdus = false, c
       const end = e.end > 0 ? rsEnds[e.end - 1] : 0;
       const [s, t] = [docTokenAt(start), docTokenAt(end)];
       if ((start > 0 && s === 0) || (end > 0 && t === 0)) {
-        return { error: `EDU ${e.id} of the rs4 file starts or ends inside a word of the document, so it cannot be used.` };
+        return { mismatch: true, error: `EDU ${e.id} of the rs4 file starts or ends inside a word of the document, so it cannot be used.` };
       }
       edus.push({ ...e, start: s, end: t });
     }

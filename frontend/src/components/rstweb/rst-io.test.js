@@ -133,7 +133,33 @@ test('rs4 import is fitted to the document words and EDUs', () => {
   assert.deepEqual(fit.model.groups, imported.model.groups);
   assert.equal(fit.model.signals.length, imported.model.signals.length);
   assert.ok(fit.model.signals.every((s) => s.tokens.every((t) => t >= 1 && t <= texts.length)));
-  assert.match(fitRs4Import(imported, ['x', ...texts.slice(1)], doc.model).error, /text/);
+  const mismatch = fitRs4Import(imported, ['x', ...texts.slice(1)], doc.model);
+  assert.match(mismatch.error, /text/);
+  assert.equal(mismatch.mismatch, true);
+});
+
+test('rs4 import identifies EDU boundaries inside document tokens', () => {
+  const imported = parseRs4('<rst><body><segment id="1">a</segment><segment id="2">b</segment></body></rst>');
+  const result = fitRs4Import(imported, ['ab'], { edus: [] }, { adoptEdus: true });
+  assert.equal(result.mismatch, true);
+  assert.match(result.error, /inside a word/);
+});
+
+test('rs4 import preserves other annotations on matching sheets but not fresh sheets', () => {
+  const imported = parseRs4('<rst><body><segment id="1">a b</segment></body></rst>');
+  const existing = withWords('', imported.words, CONFIG).replace(
+    'sheet:c:1:r:3', 'cell:B1:t:lemma\ncell:B2:t:old-annotation\nsheet:c:2:r:3'
+  );
+  const writeImport = (source) => {
+    const parsed = parseSocialCalc(source, CONFIG);
+    const fit = fitRs4Import(imported, parsed.sheet.tokens.map((token) => token.text), parsed.model, { adoptEdus: true });
+    assert.equal(fit.error, undefined);
+    return serializeSocialCalc(parsed.sheet, fit.model, CONFIG);
+  };
+  assert.match(writeImport(existing), /old-annotation/);
+  const replacement = writeImport(withWords('', imported.words, CONFIG));
+  assert.doesNotMatch(replacement, /old-annotation|lemma/);
+  assert.deepEqual(parseSocialCalc(replacement, CONFIG).sheet.tokens.map((token) => token.text), imported.words);
 });
 
 test('rs4 import into an empty document or over conflicting EDUs', () => {

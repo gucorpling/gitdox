@@ -119,7 +119,7 @@ const buildParsed = (value, config) => {
   }
 };
 
-export default function RstWeb({ value, config, onChange, validation, user, className = '' }) {
+export default function RstWeb({ value, config, onChange, validation, user, className = '', allowDocumentReplacement = false }) {
   const cfg = useMemo(() => normalizeRstConfig(config), [config]);
   const canUseRs4 = (user?.adminlevel ?? 0) >= 2;
   // Backend validation results lag edits slightly because validation is async.
@@ -339,9 +339,8 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
       return;
     }
     const docWords = parsed.sheet.tokens.map((t) => t.text);
-    // An empty document takes the text, EDUs and analysis from the file
-    if (!docWords.some((w) => w.trim())) {
-      const filled = withWords(value, imported.words, config);
+    const importWithWords = (source) => {
+      const filled = withWords(source, imported.words, config);
       const filledParsed = parseSocialCalc(filled, config);
       const { error: problem, model: fitted, warnings = [] } = fitRs4Import(imported, filledParsed.sheet.tokens.map((t) => t.text), filledParsed.model, { adoptEdus: true, config: cfg });
       if (problem) {
@@ -351,6 +350,10 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
       onChange?.(serializeSocialCalc(filledParsed.sheet, fitted, config));
       setRs4Dialog(null);
       if (warnings.length) window.alert(warnings.join('\n'));
+    };
+    // An empty document takes the text, EDUs and analysis from the file
+    if (!docWords.some((w) => w.trim())) {
+      importWithWords(value);
       return;
     }
     let result = fitRs4Import(imported, docWords, model, { adoptEdus: model.edus.length === 0, config: cfg });
@@ -359,6 +362,12 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
       'Overwrite the document\'s EDUs with those of the rs4 file?'
     )) {
       result = fitRs4Import(imported, docWords, model, { adoptEdus: true, config: cfg });
+    }
+    if (result.mismatch && allowDocumentReplacement) {
+      if (window.confirm(`${result.error}\n\nReplace the entire document with the rs4 file? All existing text and annotations will be deleted.`)) {
+        importWithWords('');
+      }
+      return;
     }
     if (result.error) {
       setRs4Dialog((d) => ({ ...d, message: `Cannot import: ${result.error}${result.conflict ? ' Segment the document first, using the same EDUs.' : ''}` }));
@@ -489,7 +498,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
             <div className="rstweb-modal-title">{rs4Dialog.kind === 'import' ? 'Import rs4' : 'Export rs4'}</div>
             <div>
               {rs4Dialog.kind === 'import'
-                ? 'Paste the contents of an .rs4 file. The text must be the same as this document\'s. The current analysis is replaced (undoable); if the document has no text or EDUs yet, or you confirm, they are taken from the file.'
+                ? `Paste the contents of an .rs4 file. The current analysis is replaced (undoable); if the document has no text or EDUs yet, or you confirm, they are taken from the file.${allowDocumentReplacement ? ' Different text can replace the entire document after confirmation; this cannot be undone.' : ' The text must be the same as this document\'s.'}`
                 : 'rstWeb .rs4 XML for this document:'}
             </div>
             <textarea
