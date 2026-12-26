@@ -7,7 +7,7 @@
  */
 
 import {
-  attachNode, unlinkNode, insertParent, setRelation, addSecedge, removeSecedge, setSecedgeRelation, setSignals, removeSignalsAtToken
+  attachNode, attachAsSatellite, mergeUp, unlinkNode, insertParent, setRelation, addSecedge, removeSecedge, setSecedgeRelation, setSignals, removeSignalsAtToken
 } from './rst-model.js';
 import { parseSocialCalc, serializeSocialCalc } from './rst-io.js';
 
@@ -24,7 +24,9 @@ export function synchronizeRstState(state, sheet, config) {
 const apply = (state, cfg, action) => {
   switch (action.type) {
     case 'attach': return attachNode(state.present, cfg, action.id, action.parent);
+    case 'attachAsSatellite': return attachAsSatellite(state.present, cfg, action.id, action.parent);
     case 'unlink': return unlinkNode(state.present, cfg, action.id);
+    case 'mergeUp': return mergeUp(state.present, cfg, action.id);
     case 'insertSpan': return insertParent(state.present, cfg, action.id, 'span');
     case 'insertMultinuc': return insertParent(state.present, cfg, action.id, 'multinuc');
     case 'setRelation': return setRelation(state.present, cfg, action.id, action.relname);

@@ -131,7 +131,65 @@ export function attachNode(model, cfg, id, parentId = null) {
   return { model: next };
 }
 
+/** Attaches a node below a multinuc as an RST satellite, preserving an existing satellite relation when possible. */
+export function attachAsSatellite(model, cfg, id, parentId) {
+  const parent = getNode(model, parentId);
+  if (parent?.kind !== 'multinuc') return fail(model, 'RST satellites in this operation need a multinuc parent');
+  const node = getNode(model, id);
+  const relname = node && relTypeOf(cfg, node.relname) === 'rst' ? node.relname : cfg.defaultRst;
+  const attached = attachNode(model, cfg, id, parentId);
+  if (attached.error) return attached;
+  const related = setRelation(attached.model, cfg, id, relname);
+  return related.error ? fail(model, related.error) : related;
+}
+
 export const unlinkNode = (model, cfg, id) => attachNode(model, cfg, id, null);
+
+/** Ids of span nucleus nodes without satellites, whose parent span is therefore redundant (one pass, run per edit) */
+export function mergeUpCandidates(model, cfg) {
+  const nodes = allNodes(model);
+  const kinds = new Map(nodes.map((n) => [n.id, n.kind]));
+  const withSatellite = new Set(nodes.filter((n) => relTypeOf(cfg, n.relname) === 'rst').map((n) => n.parent));
+  return new Set(nodes.filter((n) => n.relname === 'span' && kinds.get(n.parent) === 'span' && !withSatellite.has(n.id)).map((n) => n.id));
+}
+
+/** Removes the redundant parent span of a satellite-free node: the node takes the span's place, satellites and edges */
+export function mergeUp(model, cfg, id) {
+  if (!mergeUpCandidates(model, cfg).has(id)) return fail(model, 'This node has no redundant span above it');
+  const span = getNode(model, getNode(model, id).parent);
+  const move = (n) => {
+    if (n.id === id) return { ...n, parent: span.parent, relname: span.relname };
+    return n.parent === span.id ? { ...n, parent: id } : n;
+  };
+  const swap = (n) => (n === span.id ? id : n);
+
+  const seen = new Set();
+  const dropped = new Set();
+  const secedges = model.secedges.flatMap((e) => {
+    const moved = { ...e, source: swap(e.source), target: swap(e.target) };
+    const key = `${moved.source}>${moved.target}`;
+    if (moved.source === moved.target || seen.has(key)) {
+      dropped.add(`${e.source}>${e.target}`);
+      return [];
+    }
+    seen.add(key);
+    return [moved];
+  });
+  // The node's own signals described its link to the removed span; the span's signals now describe the node
+  const signals = model.signals
+    .filter((s) => !(s.source === id && s.target === undefined) && !dropped.has(`${s.source}>${s.target}`))
+    .map((s) => (s.target === undefined ? { ...s, source: swap(s.source) } : { ...s, source: swap(s.source), target: swap(s.target) }));
+
+  return {
+    model: {
+      ...model,
+      edus: model.edus.map(move),
+      groups: model.groups.filter((g) => g.id !== span.id).map(move),
+      secedges,
+      signals
+    }
+  };
+}
 
 /** Removes an EDU and prunes its former ancestors; callers adjust the surviving EDU's extent and node ids. */
 export function removeEdu(model, cfg, id) {

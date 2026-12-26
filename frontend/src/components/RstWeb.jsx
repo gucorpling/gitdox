@@ -7,8 +7,8 @@ import { createPortal } from 'react-dom';
 import { Undo2, Redo2, Highlighter, Eye, EyeOff, Upload, Download } from 'lucide-react';
 import { parseSocialCalc, serializeSocialCalc, withWords } from './rstweb/rst-io';
 import { parseRs4, serializeRs4, fitRs4Import } from './rstweb/rs4';
-import { normalizeRstConfig, relationLabel, relationStyle } from './rstweb/rst-config';
-import { computeLayout } from './rstweb/rst-model';
+import { normalizeRstConfig, relationLabel, relationStyle, relTypeOf } from './rstweb/rst-config';
+import { computeLayout, getNode, multinucRelation, mergeUpCandidates } from './rstweb/rst-model';
 import { buildEdgeSpecs, relationOptions, newSignal, signalColorIndex, signalColorStyle } from './rstweb/rst-edges';
 import { createEdgeLayer } from './rstweb/edge-layer';
 import { createRstState, makeRstReducer, canUndo, canRedo, synchronizeRstState } from './rstweb/rst-state';
@@ -44,14 +44,76 @@ function EdgeBands({ canvasRef }) {
 // Width (px) of the scroll bands along the canvas edges while dragging, and the top scroll speed (px per frame)
 const EDGE_BAND = 48;
 const EDGE_SPEED = 18;
+const MULTINUC_DROP_ZONE_WIDTH = 128;
+const MULTINUC_DROP_ZONE_HALF_HEIGHT = 36;
+const DROP_ZONE_REVEAL_MARGIN = 12;
 
-function NodeButtons({ id, label, dispatch, onDragStart, onShowId, cfg, hideUi }) {
+function measureDropTargets(inner, model, nodes) {
+  const origin = inner.getBoundingClientRect();
+  const groups = new Map(model.groups.map((group) => [group.id, group]));
+  return [...model.edus, ...model.groups].flatMap((node) => {
+    const group = groups.get(node.id);
+    if (group?.kind === 'multinuc') {
+      const box = nodes.get(node.id);
+      const splitY = box.y + 3;
+      return [{
+        id: node.id,
+        kind: 'multinuc',
+        left: box.anchorX + 39 - MULTINUC_DROP_ZONE_WIDTH / 2,
+        top: splitY - MULTINUC_DROP_ZONE_HALF_HEIGHT,
+        width: MULTINUC_DROP_ZONE_WIDTH,
+        height: MULTINUC_DROP_ZONE_HALF_HEIGHT * 2,
+        splitY
+      }];
+    }
+    const label = inner.querySelector(`[data-rst-node="${node.id}"] .num_id`);
+    if (!label) return [];
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const text = range.getBoundingClientRect();
+    return [{
+      id: node.id,
+      kind: 'single',
+      left: text.left - origin.left - 12,
+      top: text.top - origin.top - 6,
+      width: text.width + 24,
+      height: text.height + 12
+    }];
+  });
+}
+
+function dropTargetAt(targets, sourceId, x, y) {
+  let closest = null;
+  targets.filter((target) => target.id !== sourceId).forEach((target) => {
+    const right = target.left + target.width;
+    const bottom = target.top + target.height;
+    if (x < target.left - DROP_ZONE_REVEAL_MARGIN || x > right + DROP_ZONE_REVEAL_MARGIN
+      || y < target.top - DROP_ZONE_REVEAL_MARGIN || y > bottom + DROP_ZONE_REVEAL_MARGIN) return;
+    const distance = (x - (target.left + target.width / 2)) ** 2 + (y - (target.top + target.height / 2)) ** 2;
+    const active = x >= target.left && x <= right && y >= target.top && y <= bottom;
+    if (closest && (closest.active || !active) && closest.distance <= distance) return;
+    const zone = active
+      ? (target.kind === 'multinuc' ? (y < target.splitY ? 'satellite' : 'multinuc') : 'attach')
+      : null;
+    closest = { ...target, distance, active, zone };
+  });
+  return closest;
+}
+
+function NodeButtons({ id, label, dispatch, onDragStart, onShowId, cfg, hideUi, mergeable }) {
   return (
     <table className="btn_tb">
       <tbody>
         <tr>
           {!hideUi && <td rowSpan={cfg.disableMultinucs ? 1 : 2}><button type="button" title="unlink this node" className="minibtn" onClick={() => dispatch({ type: 'unlink', id })}>X</button></td>}
-          <td rowSpan={hideUi || cfg.disableMultinucs ? 1 : 2}><span className="num_id" onPointerDown={(e) => onDragStart(e, id)} onDoubleClick={() => onShowId(id)}>{label}</span></td>
+          <td rowSpan={hideUi || cfg.disableMultinucs ? 1 : 2} className={mergeable && !hideUi ? 'mergeable' : undefined}>
+            <span className="num_id" onPointerDown={(e) => onDragStart(e, id)} onDoubleClick={() => onShowId(id)}>{label}</span>
+            {mergeable && !hideUi && (
+              <span className="merge-up">
+                <button type="button" title="merge up: remove the redundant span above this node" className="minibtn" onClick={() => dispatch({ type: 'mergeUp', id })}>{'\u2191'}</button>
+              </span>
+            )}
+          </td>
           {!hideUi && !cfg.disableSpans && (
             <td><button type="button" title="add span above" className="minibtn" onClick={() => dispatch({ type: 'insertSpan', id })}>T</button></td>
           )}
@@ -150,6 +212,8 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
   const model = current.present;
   const layout = useMemo(() => (model ? computeLayout(model, cfg) : null), [model, cfg]);
   const edges = useMemo(() => (model ? buildEdgeSpecs(model, cfg, layout) : []), [model, cfg, layout]);
+  // Recomputed per edit only; hovering is pure CSS on the few nodes that get the button
+  const mergeable = useMemo(() => (model ? mergeUpCandidates(model, cfg) : new Set()), [model, cfg]);
 
   const [hideUi, setHideUi] = useState(false);
   const [edgeLayer] = useState(createEdgeLayer);
@@ -252,6 +316,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
     const canvas = canvasRef.current;
     const handle = event.currentTarget.getBoundingClientRect();
     const start = inner.getBoundingClientRect();
+    const dropTargets = secondary ? [] : measureDropTargets(inner, model, layout.nodes);
     // Coordinates inside the inner container do not change when the canvas scrolls, the pointer's do
     const x1 = handle.left + handle.width / 2 - start.left;
     const y1 = handle.top + handle.height / 2 - start.top;
@@ -259,7 +324,10 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
     let frame = 0;
     const redraw = () => {
       const origin = inner.getBoundingClientRect();
-      setDrag({ x1, y1, x2: pointer.x - origin.left, y2: pointer.y - origin.top, secondary });
+      const x2 = pointer.x - origin.left;
+      const y2 = pointer.y - origin.top;
+      const dropTarget = secondary ? null : dropTargetAt(dropTargets, id, x2, y2);
+      setDrag({ x1, y1, x2, y2, secondary, dropTarget });
     };
     // Scroll speed grows from 0 at the inner edge of the band to EDGE_SPEED at (or beyond) the canvas border
     const speed = (pos, low, high) => {
@@ -289,16 +357,36 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
       window.removeEventListener('pointercancel', stop);
       setDrag(null);
       if (e.type !== 'pointerup') return;
+      if (!secondary) {
+        const origin = inner.getBoundingClientRect();
+        const dropTarget = dropTargetAt(dropTargets, id, e.clientX - origin.left, e.clientY - origin.top);
+        if (dropTarget?.zone) {
+          if (dropTarget.zone === 'satellite') dispatch({ type: 'attachAsSatellite', id, parent: dropTarget.id });
+          else if (dropTarget.zone === 'multinuc') {
+            const draggedNode = getNode(model, id);
+            if (draggedNode?.parent === dropTarget.id && relTypeOf(cfg, draggedNode.relname) === 'rst') {
+              dispatch({ type: 'setRelation', id, relname: multinucRelation(model, cfg, dropTarget.id, id) });
+            } else dispatch({ type: 'attach', id, parent: dropTarget.id });
+          } else dispatch({ type: 'attach', id, parent: dropTarget.id });
+          return;
+        }
+      }
       const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-rst-node]');
       const target = hit && inner.contains(hit) ? Number(hit.dataset.rstNode) : null;
       if (target === null || target === id) return;
+      const draggedNode = getNode(model, id);
+      const targetNode = getNode(model, target);
+      if (!secondary && draggedNode?.parent === target && targetNode?.kind === 'multinuc' && relTypeOf(cfg, draggedNode.relname) === 'rst') {
+        dispatch({ type: 'setRelation', id, relname: multinucRelation(model, cfg, target, id) });
+        return;
+      }
       dispatch(secondary ? { type: 'addSecedge', source: id, target, relname: null } : { type: 'attach', id, parent: target });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', stop);
     window.addEventListener('pointercancel', stop);
     frame = requestAnimationFrame(tick);
-  }, [dispatch, drawerOpen, cfg.useSecedge]);
+  }, [dispatch, drawerOpen, cfg, model, layout]);
 
   // Ctrl+E: type "child,parent" to attach a node without dragging (ids as shown on double-click); "child,parent,s" adds a secondary edge
   const promptEdge = () => {
@@ -404,7 +492,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
   const { nodes } = layout;
 
   return (
-    <div ref={rootRef} className={`rstweb-root${drawerOpen ? ' rstweb-root--drawer' : ''} ${className}`} tabIndex={-1} onKeyDown={onKeyDown}>
+    <div ref={rootRef} className={`rstweb-root${drawerOpen ? ' rstweb-root--drawer' : ''}${drag ? ' rstweb-root--dragging' : ''} ${className}`} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="rstweb-toolbar">
         <button type="button" disabled={drawerOpen || !canUndo(current)} onClick={() => dispatch({ type: 'undo' })} title="Undo (Ctrl+Z)"><Undo2 size={14} /> Undo</button>
         <button type="button" disabled={drawerOpen || !canRedo(current)} onClick={() => dispatch({ type: 'redo' })} title="Redo (Ctrl+Y)"><Redo2 size={14} /> Redo</button>
@@ -440,7 +528,7 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
               return (
                 <div key={`edu${edu.id}`} data-rst-node={edu.id} className={`edu${drawerOpen ? ' edu--clickable' : ''}${invalid.has(edu.id) ? ' rstweb-invalid' : ''}`} title={invalid.get(edu.id) || undefined} style={{ left: box.x, top: box.y, width: box.width }}>
                   <div className="whisker" style={{ width: box.width }} />
-                  <div className="edu_num_cont"><NodeButtons id={edu.id} label={`\u00a0${edu.id}\u00a0`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} /></div>
+                  <div className="edu_num_cont"><NodeButtons id={edu.id} label={`\u00a0${edu.id}\u00a0`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} mergeable={mergeable.has(edu.id)} /></div>
                   {sheet.tokens.slice(edu.start, edu.end).map((token, i) => (
                     <React.Fragment key={edu.start + i}>
                       <span className={tokenClass(edu.start + i + 1)} style={!drawer && showAll ? signalColorStyle(cfg, lastSignalType.get(edu.start + i + 1)) : undefined} {...tokenEvents(edu.start + i + 1)}>{token.text}</span>{' '}
@@ -462,11 +550,22 @@ export default function RstWeb({ value, config, onChange, validation, user, clas
                 const box = nodes.get(group.id);
                 return (
                   <div key={`group-control${group.id}`} data-rst-node={group.id} className={`num_cont${invalid.has(group.id) ? ' rstweb-invalid' : ''}`} title={invalid.get(group.id) || undefined} style={{ position: 'absolute', left: box.anchorX, top: box.anchorY, zIndex: box.z }}>
-                    <NodeButtons id={group.id} label={`${box.left}-${box.right}`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} />
+                    <NodeButtons id={group.id} label={`${box.left}-${box.right}`} cfg={cfg} dispatch={dispatch} onDragStart={startDrag} onShowId={showId} hideUi={hideUi} mergeable={mergeable.has(group.id)} />
                   </div>
                 );
               })}
             </div>
+            {drag?.dropTarget && (
+              <div className="rstweb-drop-zones" aria-hidden="true"
+                style={{ left: drag.dropTarget.left, top: drag.dropTarget.top, width: drag.dropTarget.width, height: drag.dropTarget.height }}>
+                {drag.dropTarget.kind === 'multinuc' ? <>
+                  <div className={`rstweb-drop-zone${drag.dropTarget.zone === 'satellite' ? ' rstweb-drop-zone--active' : ''}`} />
+                  <div className={`rstweb-drop-zone${drag.dropTarget.zone === 'multinuc' ? ' rstweb-drop-zone--active' : ''}`} />
+                </> : (
+                  <div className={`rstweb-drop-zone${drag.dropTarget.zone === 'attach' ? ' rstweb-drop-zone--active' : ''}`} />
+                )}
+              </div>
+            )}
             {edges.map((edge) => overlays.has(edge.key) && createPortal(
               <EdgeLabel
                 edge={edge}

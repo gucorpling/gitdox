@@ -156,6 +156,50 @@
 .rstweb-root .group:hover .whisker { border-color: red; }
 .rstweb-root .edu:hover .whisker { border-color: red; z-index: 200; }
 
+.rstweb-root .rstweb-drop-zones {
+  position: absolute;
+  z-index: 6500;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.rstweb-root .rstweb-drop-zone {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(40, 92, 160, 0.55);
+  background: rgba(76, 134, 207, 0.12);
+}
+.rstweb-root .rstweb-drop-zone + .rstweb-drop-zone { border-top: 0; }
+.rstweb-root .rstweb-drop-zone--active {
+  border-color: rgba(30, 79, 145, 0.9);
+  background: rgba(76, 134, 207, 0.32);
+}
+
+/* Merge-up: only nodes flagged by the model carry the .merge-up markup, so hover costs nothing elsewhere */
+.rstweb-root td.mergeable { position: relative; }
+.rstweb-root .merge-up {
+  opacity: 0;
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: -26px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid rgba(30, 79, 145, 0.9);
+  background: rgba(76, 134, 207, 0.22);
+  text-align: center;
+  pointer-events: none;
+  z-index: 300;
+}
+.rstweb-root .merge-up .minibtn { pointer-events: none; margin-top: 3px; position: relative; }
+.rstweb-root td.mergeable:hover .merge-up .minibtn { pointer-events: auto; }
+/* Invisible hover area above the whisker; stops above the label so dragging it still works */
+.rstweb-root .merge-up::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 24px; pointer-events: auto; }
+.rstweb-root td.mergeable:hover .merge-up { opacity: 1; }
+.rstweb-root--dragging td.mergeable .merge-up,
+.rstweb-root--drawer td.mergeable .merge-up { display: none !important; }
+
 .rstweb-root .warn { color: red; font-weight: bold; }
 
 .rstweb-root select {

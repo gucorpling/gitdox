@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { parseRs4 } from './rs4.js';
 import { normalizeRstConfig, relationLabel, relationStyle } from './rst-config.js';
 import {
-  attachNode, unlinkNode, insertParent, setRelation, addSecedge, removeSecedge, setSignals, removeSignalsAtToken,
+  attachNode, attachAsSatellite, mergeUp, mergeUpCandidates, unlinkNode, insertParent, setRelation, addSecedge, removeSecedge, setSignals, removeSignalsAtToken,
   getNode, childrenOf, computeLayout
 } from './rst-model.js';
 import { createRstState, makeRstReducer, canUndo, canRedo } from './rst-state.js';
@@ -88,6 +88,72 @@ test('attach sets default relation, rejects cycles, and is a no-op when unchange
   assert.equal(getNode(r.model, 1).relname, 'elaboration');
   assert.equal(attachNode(r.model, C, 2, 1).error !== undefined, true);
   assert.equal(attachNode(r.model, C, 1, 2).model, r.model);
+});
+
+test('attach as satellite preserves multinuc siblings and uses the RST default', () => {
+  const m = base({
+    edus: [edu(1, 4, 'joint'), edu(2), edu(3, 4, 'joint')],
+    groups: [{ id: 4, kind: 'multinuc', parent: null, relname: null }]
+  });
+  const result = attachAsSatellite(m, C, 2, 4);
+  assert.equal(result.error, undefined);
+  assert.equal(getNode(result.model, 2).relname, C.defaultRst);
+  assert.deepEqual(childrenOf(result.model, 4).filter((child) => child.id !== 2).map((child) => child.relname), ['joint', 'joint']);
+  assert.equal(result.model.groups[0].kind, 'multinuc');
+  assert.equal(m.edus[1].parent, null);
+});
+
+test('attach as satellite preserves a prior RST relation in one undoable action', () => {
+  const m = base({
+    edus: [edu(1, 5, 'joint'), edu(2, 3, 'evidence'), edu(3), edu(4, 5, 'joint')],
+    groups: [{ id: 5, kind: 'multinuc', parent: null, relname: null }]
+  });
+  const reduce = makeRstReducer(C);
+  const state = reduce(createRstState(m), { type: 'attachAsSatellite', id: 2, parent: 5 });
+  assert.equal(state.error, null);
+  assert.equal(getNode(state.present, 2).parent, 5);
+  assert.equal(getNode(state.present, 2).relname, 'evidence');
+  assert.deepEqual(childrenOf(state.present, 5).filter((child) => child.id !== 2).map((child) => child.relname), ['joint', 'joint']);
+  assert.equal(state.past.length, 1);
+});
+
+test('merge up removes a redundant span, keeping satellites and the span\'s own place', () => {
+  const m = base({
+    edus: [edu(1, 5, 'joint'), edu(2, 5, 'joint'), edu(3, 6, 'evidence')],
+    groups: [
+      { id: 5, kind: 'multinuc', parent: 6, relname: 'span' },
+      { id: 6, kind: 'span', parent: null, relname: null }
+    ],
+    secedges: [{ source: 3, target: 6, relname: 'evidence' }],
+    signals: [{ source: 3, target: 6, type: 'dm', subtype: 'dm', tokens: [3] }]
+  });
+  assert.deepEqual([...mergeUpCandidates(m, C)], [5]);
+  const reduce = makeRstReducer(C);
+  const st = reduce(createRstState(m), { type: 'mergeUp', id: 5 });
+  assert.equal(st.error, null);
+  assert.equal(st.present.groups.length, 1);
+  assert.deepEqual(getNode(st.present, 5), { id: 5, kind: 'multinuc', parent: null, relname: null });
+  assert.deepEqual(getNode(st.present, 3), { id: 3, kind: 'edu', parent: 5, relname: 'evidence' });
+  assert.deepEqual(st.present.secedges, [{ source: 3, target: 5, relname: 'evidence' }]);
+  assert.equal(st.present.signals[0].target, 5);
+  assert.equal(st.past.length, 1);
+  assert.equal(reduce(reduce(st, { type: 'undo' }), { type: 'redo' }).past.length, 1);
+});
+
+test('merge up is refused for nodes with satellites or without a span parent', () => {
+  const m = base({
+    edus: [edu(1, 4, 'span'), edu(2, 1, 'evidence'), edu(3, 4, 'evidence')],
+    groups: [{ id: 4, kind: 'span', parent: null, relname: null }]
+  });
+  assert.equal(mergeUpCandidates(m, C).size, 0);
+  assert.ok(mergeUp(m, C, 1).error);
+  assert.ok(mergeUp(m, C, 3).error);
+});
+
+test('multinuc children and the root span are not merge-up candidates', () => {
+  const m = insertParent(base(), C, 1, 'span').model;
+  assert.deepEqual([...mergeUpCandidates(m, C)], [1]);
+  assert.equal(mergeUp(m, C, 1).model.groups.length, 0);
 });
 
 test('moving a span nucleus into an occupied span matches the expected tree', () => {
