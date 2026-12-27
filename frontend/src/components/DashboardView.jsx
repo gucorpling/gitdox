@@ -133,7 +133,8 @@ const documentRowPropsAreEqual = (prevProps, nextProps) => {
     prevProps.isSavingStatus === nextProps.isSavingStatus &&
     prevProps.isSavingAssigned === nextProps.isSavingAssigned &&
     prevProps.editorLabelByMode === nextProps.editorLabelByMode &&
-    prevProps.baseUsernames === nextProps.baseUsernames
+    prevProps.baseUsernames === nextProps.baseUsernames &&
+    prevProps.capabilities === nextProps.capabilities
   );
 };
 
@@ -147,6 +148,7 @@ const DocumentRow = React.memo(({
   baseUsernames,
   editorLabelByMode,
   canEditAssignee,
+  capabilities = {},
   user,
   frontendBasePath,
   editorOptions,
@@ -256,7 +258,7 @@ const DocumentRow = React.memo(({
           </span>
         </div>
       </td>
-      <td className="p-4">
+      {capabilities.users !== false && <td className="p-4">
         <div className="flex items-center gap-2">
           <select
             className="w-full min-w-32 border border-slate-200 rounded px-2 py-1 text-xs bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100"
@@ -273,7 +275,7 @@ const DocumentRow = React.memo(({
             {isSavingAssigned ? <Loader2 size={12} className="animate-spin" /> : null}
           </span>
         </div>
-      </td>
+      </td>}
       <td className="p-4 text-sm text-slate-500">
         {doc.mode === 'spreadsheet' ? (
           <span className="inline-flex items-center" title={modeLabel}><Sheet size={16} /></span>
@@ -291,7 +293,7 @@ const DocumentRow = React.memo(({
           modeLabel
         )}
       </td>
-      <td className="p-4">
+      {capabilities.validation !== false && <td className="p-4">
         {validationSummary.status === 'validating' ? (
           <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 px-2 py-1 rounded text-xs cursor-default" title={validationSummary.title}>
             <Loader2 size={12} className="animate-spin" /> {validationSummary.label}
@@ -305,7 +307,7 @@ const DocumentRow = React.memo(({
             <AlertCircle size={12} /> {validationSummary.label}
           </span>
         )}
-      </td>
+      </td>}
       <td className="p-4 text-right">
         <div className="inline-flex items-center gap-2 whitespace-nowrap">
           {isModeBlocked ? (
@@ -339,7 +341,7 @@ const DocumentRow = React.memo(({
   );
 }, documentRowPropsAreEqual);
 
-export default function DashboardView({ apiCall, user, openDoc, projectName, isNavDark, uiConfig = {}, dashboardViewState, dashboardRestoreRequestId = 0, onDashboardViewStateChange, statusCategories = [], editorOptions = [], frontendBasePath = ''}) {
+export default function DashboardView({ apiCall, user, openDoc, projectName, isNavDark, uiConfig = {}, dashboardViewState, dashboardRestoreRequestId = 0, onDashboardViewStateChange, statusCategories = [], editorOptions = [], frontendBasePath = '', capabilities = {} }) {
   const defaultEditorMode = getDefaultEditorMode(editorOptions);
   const [documents, setDocuments] = useState([]);
   const [usersList, setUsersList] = useState([]);
@@ -350,7 +352,7 @@ export default function DashboardView({ apiCall, user, openDoc, projectName, isN
   const [columnFilters, setColumnFilters] = useState(() => normalizeDashboardViewState(dashboardViewState).columnFilters);
   const [primarySort, setPrimarySort] = useState({ key: 'corpus', direction: 'asc' });
   const statusMenuRef = useRef(null);
-  const canEditAssignee = (user?.adminlevel ?? 0) > 0;
+  const canEditAssignee = capabilities.users !== false && (user?.adminlevel ?? 0) > 0;
   
   const [newDoc, setNewDoc] = useState({ corpus: '', docname: '', mode: defaultEditorMode, status: DEFAULT_STATUS_CATEGORIES[0], assigned: user.username });
 
@@ -691,15 +693,15 @@ export default function DashboardView({ apiCall, user, openDoc, projectName, isN
               <th className="p-4 font-medium">
                 <button type="button" className="hover:text-indigo-700" onClick={() => togglePrimarySort('status')}>Status{sortIndicator('status')}</button>
               </th>
-              <th className="p-4 font-medium">
+              {capabilities.users !== false && <th className="p-4 font-medium">
                 <button type="button" className="hover:text-indigo-700" onClick={() => togglePrimarySort('assigned')}>Assigned{sortIndicator('assigned')}</button>
-              </th>
+              </th>}
               <th className="p-4 font-medium">
                 <button type="button" className="hover:text-indigo-700" onClick={() => togglePrimarySort('mode')}>Mode{sortIndicator('mode')}</button>
               </th>
-              <th className="p-4 font-medium">
+              {capabilities.validation !== false && <th className="p-4 font-medium">
                 <button type="button" className="hover:text-indigo-700" onClick={() => togglePrimarySort('validation')}>Validation{sortIndicator('validation')}</button>
-              </th>
+              </th>}
               <th className="p-4 font-medium text-right last:rounded-tr-xl">Actions</th>
             </tr>
             <tr className="border-t border-slate-200">
@@ -715,15 +717,15 @@ export default function DashboardView({ apiCall, user, openDoc, projectName, isN
               <th className="p-2">
                 <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder="Filter status" value={columnFilters.status} onChange={(e) => handleFilterChange('status', e.target.value)} />
               </th>
-              <th className="p-2">
+              {capabilities.users !== false && <th className="p-2">
                 <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder="Filter assignee" value={columnFilters.assigned} onChange={(e) => handleFilterChange('assigned', e.target.value)} />
-              </th>
+              </th>}
               <th className="p-2">
                 <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder={modeFilterPlaceholder} value={columnFilters.mode} onChange={(e) => handleFilterChange('mode', e.target.value)} />
               </th>
-              <th className="p-2">
+              {capabilities.validation !== false && <th className="p-2">
                 <input className="w-full border border-slate-300 rounded px-2 py-1 text-sm" placeholder="Filter validation" value={columnFilters.validation} onChange={(e) => handleFilterChange('validation', e.target.value)} />
-              </th>
+              </th>}
               <th className="p-2"></th>
             </tr>
           </thead>
@@ -759,6 +761,7 @@ export default function DashboardView({ apiCall, user, openDoc, projectName, isN
                   baseUsernames={baseUsernames}
                   editorLabelByMode={editorLabelByMode}
                   canEditAssignee={canEditAssignee}
+                  capabilities={capabilities}
                   user={user}
                   frontendBasePath={frontendBasePath}
                   editorOptions={editorOptions}

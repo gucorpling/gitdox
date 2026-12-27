@@ -4,6 +4,20 @@ This directory contains the GitDOX js frontend application. Source code for the 
 
 For python backend code, see ../backend/. Schema files for the exporter live in ../schemas/
 
+## Standalone Dendroid
+
+Run `npm run dev` and open `dendroid.html` under the Vite base URL. To build:
+
+- `npm run build:local:dendroid` creates `dist-dendroid-file/dendroid.html`, a single file that can be opened locally.
+- `npm run build:pwa:dendroid` creates `dist-dendroid-pwa/`, a static, offline-capable site suitable for deployment under a subpath, including GitHub Pages.
+
+Documents and metadata are stored in the browser's IndexedDB, not on a server.
+Browser storage may be deleted when site data is cleared, a browser profile is
+removed, or the file is moved. Export corpus ZIPs regularly as backups. Storage
+is specific to the browser and site origin (and browser handling of file URLs),
+and separate tabs do not coordinate edits: avoid editing the same document in
+multiple tabs. The PWA needs one online visit to install its offline cache.
+
 ## Corpus export
 
 Corpus Management can export a ZIP of CoNLL-U files when the project has a

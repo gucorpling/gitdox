@@ -23,6 +23,7 @@ import {
 } from '../appShared';
 
 export default function DocumentEditor({ 
+  capabilities = {},
   apiCall, 
   docId, 
   onCorpusChange,
@@ -192,7 +193,7 @@ export default function DocumentEditor({
   }, [setContentSpreadsheet]);
 
   const checkForConflicts = useCallback(async ({ source = 'passive' } = {}) => {
-    if (!docId) return;
+    if (!docId || capabilities.local_mode) return;
     try {
       const data = await apiCall(`/documents/${docId}/contents`);
       const serverTime = data.last_modified_at || 0;
@@ -221,7 +222,7 @@ export default function DocumentEditor({
     } catch (err) {
       console.warn("Conflict check failed silently", err);
     }
-  }, [docId, apiCall, applyServerSnapshot, formatServerEditTime]);
+  }, [docId, apiCall, applyServerSnapshot, formatServerEditTime, capabilities.local_mode]);
 
   const autoSaveSpreadsheetContent = useCallback(async (spreadsheetValue, timeOverride = null) => {
     if (!doc) return false;
@@ -364,11 +365,13 @@ export default function DocumentEditor({
       lastModifiedAtRef.current = 0;
 
       // Fetch users in a separate try/catch so a failure here doesn't break document loading
-      try {
-        const users = await apiCall(`/projects/${projectName}/users`);
-        setUsersList(users);
-      } catch (err) {
-        console.warn("Failed to load users for assignee dropdown", err);
+      if (capabilities.users !== false) {
+        try {
+          const users = await apiCall(`/projects/${projectName}/users`);
+          setUsersList(users);
+        } catch (err) {
+          console.warn("Failed to load users for assignee dropdown", err);
+        }
       }
       
       // Fetch the document
@@ -420,7 +423,7 @@ export default function DocumentEditor({
       }
     };
     init();
-  }, [docId, projectName, apiCall, normalizeMetadataObject, setContentSpreadsheet]);
+  }, [docId, projectName, apiCall, normalizeMetadataObject, setContentSpreadsheet, capabilities.users]);
 
   useEffect(() => {
     // doc.id must match the current docId prop: while switching documents, doc/contentXml
@@ -1212,7 +1215,7 @@ export default function DocumentEditor({
   const effectiveEditorSurfaceStyle = editorSurfaceHasCustomBackground
     ? editorSurfaceStyle
     : (panelStyle || undefined);
-  const canShowGithubCommitControls = (user?.adminlevel ?? 0) >= 1;
+  const canShowGithubCommitControls = capabilities.github !== false && (user?.adminlevel ?? 0) >= 1;
   const canUseDataTransferTools = (user?.adminlevel ?? 0) >= 2;
   const copyPasteLevel = Number(spreadsheetConfig?.copy_paste_level);
   const allowExternalSpreadsheetClipboard = (user?.adminlevel ?? 0) >= (Number.isFinite(copyPasteLevel) ? copyPasteLevel : 0);
@@ -1260,12 +1263,12 @@ export default function DocumentEditor({
 
   const isDocLoaded = doc !== null;
   useEffect(() => {
-    if (!doc) return;
+    if (!doc || capabilities.github === false) return;
     const timer = setTimeout(() => {
       fetchLatestGithubCommitMessage();
     }, 0);
     return () => clearTimeout(timer);
-  }, [doc, docId, githubModeKind, user?.adminlevel, isDocLoaded, fetchLatestGithubCommitMessage]);
+  }, [doc, docId, githubModeKind, user?.adminlevel, isDocLoaded, fetchLatestGithubCommitMessage, capabilities.github]);
 
   useEffect(() => {
     if (!isValidationPending || !docId || !projectName) return undefined;
@@ -1386,7 +1389,7 @@ export default function DocumentEditor({
               }}
             />
           </div>
-          <div className="flex-1 min-w-[6rem]">
+          {capabilities.github !== false && <div className="flex-1 min-w-[6rem]">
             <label className="block text-xs font-semibold text-slate-500 uppercase">Repo</label>
             <input
               className="w-full border-b pb-1 focus:outline-none focus:border-indigo-500"
@@ -1398,7 +1401,7 @@ export default function DocumentEditor({
               }}
               placeholder="Optional"
             />
-          </div>
+          </div>}
           <div className="shrink-0">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Status</label>
             <select className="border rounded p-1 text-sm bg-slate-50" value={doc.status} onChange={e => autoSaveDocField('status', e.target.value)}>
@@ -1407,7 +1410,7 @@ export default function DocumentEditor({
               ))}
             </select>
           </div>
-          <div className="shrink-0">
+          {capabilities.users !== false && <div className="shrink-0">
             <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Assignee</label>
             <select
               className="border rounded p-1 text-sm bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100"
@@ -1418,7 +1421,7 @@ export default function DocumentEditor({
             >
                {assigneeOptions.map((username) => <option key={username} value={username}>{username}</option>)}
             </select>
-          </div>
+          </div>}
         </div>
 
         <div className="flex flex-col items-center gap-1 shrink-0">
@@ -1439,12 +1442,12 @@ export default function DocumentEditor({
             {isAutoSaving ? 'Saving...' : (hasUnsavedChanges ? 'Unsynced' : 'Saved')}
           </div>
 
-          <ValidationBadge
+          {capabilities.validation !== false && <ValidationBadge
             key={validationBadgeCollapseSignal}
             validationSummary={validationSummary}
             maxCoordsPerRule={maxValidatorWarnPerRule}
             onCellReferenceClick={doc?.mode === 'spreadsheet' ? handleValidationCellReferenceClick : null}
-          />
+          />}
         </div>
       </div>
 

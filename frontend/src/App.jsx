@@ -159,12 +159,13 @@ const buildEmbeddedFontCss = (fontFaces) => {
   }).join('\n\n');
 };
 
-export default function App() {
-  const [token, setToken] = useState(localStorage.getItem('auth_token') || null);
-  const [user, setUser] = useState(JSON.parse(localStorage.getItem('auth_user')) || null);
+export default function App({ standaloneUser = null }) {
+  const [token, setToken] = useState(standaloneUser?.token || localStorage.getItem('auth_token') || null);
+  const [user, setUser] = useState(standaloneUser || JSON.parse(localStorage.getItem('auth_user')) || null);
   
   const [currentView, setCurrentView] = useState(() => {
     if (typeof window === 'undefined') return 'dashboard';
+    if (standaloneUser) return 'dashboard';
     if (!localStorage.getItem('auth_token')) return 'login';
     const route = resolveRouteFromPathname(stripFrontendBasePath(window.location.pathname, EFFECTIVE_FRONTEND_BASE_PATH));
     return route.view === 'document' && route.docId ? `document:${route.docId}` : route.view;
@@ -222,7 +223,7 @@ export default function App() {
     };
   }, [appConfig]);
 
-  const projectName = FRONTEND_PROJECT_NAME || appConfig?.instance?.project || DEFAULT_PROJECT;
+  const projectName = standaloneUser?.project_name || FRONTEND_PROJECT_NAME || appConfig?.instance?.project || DEFAULT_PROJECT;
   
   const displayName = appConfig?.instance?.display_name || DEFAULT_DISPLAY_NAME;
   const helpMessage = appConfig?.instance?.help_message || "";
@@ -271,18 +272,18 @@ export default function App() {
     window.history.replaceState(
       buildRouteState(view, nextDashboardState, extra),
       '',
-      buildFrontendPath(pathname, EFFECTIVE_FRONTEND_BASE_PATH)
+      standaloneUser ? window.location.href : buildFrontendPath(pathname, EFFECTIVE_FRONTEND_BASE_PATH)
     );
-  }, []);
+  }, [standaloneUser]);
 
   const pushRouteState = useCallback((pathname, view, nextDashboardState, extra = {}) => {
     if (typeof window === 'undefined') return;
     window.history.pushState(
       buildRouteState(view, nextDashboardState, extra),
       '',
-      buildFrontendPath(pathname, EFFECTIVE_FRONTEND_BASE_PATH)
+      standaloneUser ? window.location.href : buildFrontendPath(pathname, EFFECTIVE_FRONTEND_BASE_PATH)
     );
-  }, []);
+  }, [standaloneUser]);
 
   const handleLogout = useCallback(() => {
     setToken(null);
@@ -356,7 +357,7 @@ export default function App() {
             allowed_editors: fresh.allowed_editors ?? prev.allowed_editors
           };
           if (JSON.stringify(next) === JSON.stringify(prev)) return prev;
-          localStorage.setItem('auth_user', JSON.stringify(next));
+          if (!standaloneUser) localStorage.setItem('auth_user', JSON.stringify(next));
           return next;
         });
       } catch {
@@ -369,7 +370,7 @@ export default function App() {
       cancelled = true;
       window.removeEventListener('focus', refreshUser);
     };
-  }, [token, currentView, apiCall]);
+  }, [token, currentView, apiCall, standaloneUser]);
 
   const refreshStatusCategories = useCallback(async () => {
     try {
@@ -398,7 +399,7 @@ export default function App() {
 
     const syncRoute = (pathname, state = window.history.state) => {
       const localPath = stripFrontendBasePath(pathname, EFFECTIVE_FRONTEND_BASE_PATH);
-      const route = resolveRouteFromPathname(localPath);
+      const route = standaloneUser ? { view: 'dashboard' } : resolveRouteFromPathname(localPath);
       const restoredDashboardState = normalizeDashboardViewState(state?.dashboardViewState);
       // Optional "?corpus=" query string (used by the nav's back to corpus link), seeds the filter on a fresh load/new tab
       const corpusFromQuery = new URLSearchParams(window.location.search).get('corpus');
@@ -605,7 +606,7 @@ export default function App() {
           <div className="flex items-center space-x-6">
             <div className="flex flex-col items-start space-y-0.5">
               <h1 className={`text-xl font-bold flex items-center gap-2 ${isNavDark ? 'text-indigo-100' : 'text-indigo-600'}`}>
-                <FileText size={24} /> GitDOX
+                <FileText size={24} /> {standaloneUser ? 'Dendroid' : 'GitDOX'}
               </h1>
               
               {helpMessage && (
@@ -672,7 +673,7 @@ export default function App() {
             </div>
           </div>
           <div className="flex items-center space-x-4">
-            <div className={`text-sm hidden sm:block ${isNavDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            {appConfig?.capabilities?.users !== false && <div className={`text-sm hidden sm:block ${isNavDark ? 'text-slate-300' : 'text-slate-600'}`}>
               User:{' '}
               <span className={`font-semibold ${isNavDark ? 'text-slate-100' : 'text-slate-800'}`}>
                 {user?.username}
@@ -680,9 +681,9 @@ export default function App() {
               <span className="ml-1 text-xs opacity-80">
                 (Lvl {user?.adminlevel})
               </span>
-            </div>
+            </div>}
 
-            <button
+            {appConfig?.capabilities?.auth !== false && <button
               onClick={handleLogout}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
                 isNavDark 
@@ -694,7 +695,7 @@ export default function App() {
             >
               <LogOut size={16} />
               Logout
-            </button>
+            </button>}
 
             {displayImage ? (
               <img
@@ -726,9 +727,9 @@ export default function App() {
       {/* Main Content Area */}
       <main className="p-6 flex-1" style={Object.keys(mainStyle).length > 0 ? mainStyle : undefined}>
         {!token && <LoginView setToken={setToken} setUser={setUser} onLoginSuccess={handleLoginSuccess} apiCall={apiCall} projectName={projectName} isMainDark={isMainDark} />}
-        {token && currentView === 'dashboard' && <DashboardView apiCall={apiCall} user={user} openDoc={navigateToDocument} projectName={projectName} isNavDark={isNavDark} uiConfig={appConfig?.ui || {}} dashboardViewState={dashboardViewState} dashboardRestoreRequestId={dashboardRestoreRequestId} onDashboardViewStateChange={handleDashboardViewStateChange} statusCategories={statusCategories} editorOptions={editorOptions} isMainDark={isMainDark} frontendBasePath={EFFECTIVE_FRONTEND_BASE_PATH}/>}
-        {token && currentView.startsWith('document:') && <DocumentEditor apiCall={apiCall} docId={currentView.split(':')[1]} onCorpusChange={setActiveDocCorpus} user={user} token={token} projectName={projectName} mutationTools={toolConfig} spannotatorConfig={appConfig?.entities || {}} dendroidConfig={appConfig?.dendroid || {}} segmenterConfig={appConfig?.segmenter || {}} rstwebConfig={appConfig?.rstweb || {}} spreadsheetConfig={appConfig?.spreadsheet || {}} instanceConfig={appConfig?.instance || {}} editorOptions={editorOptions} editorFonts={{ ui: appConfig?.ui, xml: appConfig?.xml, entities: appConfig?.entities, spreadsheet: appConfig?.spreadsheet }} spreadsheetColumnOrderConfig={spreadsheetColumnOrder} xmlTagCompletion={xmlTagCompletion} statusCategories={statusCategories} isMainDark={isMainDark} isAppConfigLoaded={isAppConfigLoaded} />}
-        {token && currentView === 'admin' && <AdminView apiCall={apiCall} user={user} token={token} projectName={projectName} isNavDark={isNavDark} uiConfig={appConfig?.ui || {}} dendroidConfig={appConfig?.dendroid} statusCategories={statusCategories} refreshStatusCategories={refreshStatusCategories} isMainDark={isMainDark} editorOptions={editorOptions} />}
+        {token && (!standaloneUser || isAppConfigLoaded) && currentView === 'dashboard' && <DashboardView capabilities={appConfig?.capabilities} apiCall={apiCall} user={user} openDoc={navigateToDocument} projectName={projectName} isNavDark={isNavDark} uiConfig={appConfig?.ui || {}} dashboardViewState={dashboardViewState} dashboardRestoreRequestId={dashboardRestoreRequestId} onDashboardViewStateChange={handleDashboardViewStateChange} statusCategories={statusCategories} editorOptions={editorOptions} isMainDark={isMainDark} frontendBasePath={EFFECTIVE_FRONTEND_BASE_PATH}/>}
+        {token && currentView.startsWith('document:') && <DocumentEditor capabilities={appConfig?.capabilities} apiCall={apiCall} docId={currentView.split(':')[1]} onCorpusChange={setActiveDocCorpus} user={user} token={token} projectName={projectName} mutationTools={toolConfig} spannotatorConfig={appConfig?.entities || {}} dendroidConfig={appConfig?.dendroid || {}} segmenterConfig={appConfig?.segmenter || {}} rstwebConfig={appConfig?.rstweb || {}} spreadsheetConfig={appConfig?.spreadsheet || {}} instanceConfig={appConfig?.instance || {}} editorOptions={editorOptions} editorFonts={{ ui: appConfig?.ui, xml: appConfig?.xml, entities: appConfig?.entities, spreadsheet: appConfig?.spreadsheet }} spreadsheetColumnOrderConfig={spreadsheetColumnOrder} xmlTagCompletion={xmlTagCompletion} statusCategories={statusCategories} isMainDark={isMainDark} isAppConfigLoaded={isAppConfigLoaded} />}
+        {token && currentView === 'admin' && <AdminView capabilities={appConfig?.capabilities} apiCall={apiCall} user={user} token={token} projectName={projectName} isNavDark={isNavDark} uiConfig={appConfig?.ui || {}} dendroidConfig={appConfig?.dendroid} statusCategories={statusCategories} refreshStatusCategories={refreshStatusCategories} isMainDark={isMainDark} editorOptions={editorOptions} />}
       </main>
     </div>
   );

@@ -9,6 +9,8 @@ popupPageCorpus.html
 gitdox.db 
 /frontend/node_modules/
 /frontend/dist/
+/frontend/dist-dendroid-file/
+/frontend/dist-dendroid-pwa/
 /.vscode/
 /.vexp/
 /.idea/

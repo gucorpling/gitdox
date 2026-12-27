@@ -21,19 +21,19 @@ const buildDefaultAllowedEditors = (editorOptions = []) => {
   return Object.fromEntries(configuredModes.map((mode) => [mode, true]));
 };
 
-export default function AdminView({ apiCall, user, token, projectName, isNavDark, uiConfig = {}, dendroidConfig, statusCategories = [], refreshStatusCategories, editorOptions = [] }) {
+export default function AdminView({ apiCall, user, token, projectName, isNavDark, uiConfig = {}, dendroidConfig, statusCategories = [], refreshStatusCategories, editorOptions = [], capabilities = {} }) {
   const adminLevel = user?.adminlevel ?? 0;
   const canExportConllu = dendroidConfig && typeof dendroidConfig === 'object' && !Array.isArray(dendroidConfig) && Object.keys(dendroidConfig).length > 0;
-  const canManageUsers = adminLevel >= 2;
+  const canManageUsers = capabilities.users !== false && adminLevel >= 2;
   const canManageAssignments = adminLevel >= 1;
   const canDeleteUsers = adminLevel >= 2;
-  const canManageValidations = adminLevel >= 2;
-  const canBatchImportCorpus = adminLevel >= 2;
+  const canManageValidations = capabilities.validation !== false && adminLevel >= 2;
+  const canBatchImportCorpus = capabilities.zip_import !== false && adminLevel >= 2;
   const canManageCorpus = adminLevel >= 2;
   const canRenameCorpus = adminLevel >= 2;
   const canDeleteCorpus = adminLevel >= 2;
 
-  const [activeTab, setActiveTab] = useState(canManageUsers ? 'users' : canManageAssignments ? 'assignments' : 'validations');
+  const [activeTab, setActiveTab] = useState(canManageUsers ? 'users' : canManageAssignments ? 'assignments' : canManageValidations ? 'validations' : 'corpus-management');
   const [users, setUsers] = useState([]);
   const [newUser, setNewUser] = useState({
     username: '',
@@ -109,7 +109,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
   const [splitResult, setSplitResult] = useState(null);
   const [isLoadingSplitDocuments, setIsLoadingSplitDocuments] = useState(false);
   const [isSplittingDocument, setIsSplittingDocument] = useState(false);
-  const [corpusExportMode, setCorpusExportMode] = useState('xml');
+  const [corpusExportMode, setCorpusExportMode] = useState(capabilities.exports?.xml === false ? 'conllu' : 'xml');
   const [corpusExportConfig, setCorpusExportConfig] = useState('');
   const [corpusExportExtension, setCorpusExportExtension] = useState('');
   const [exportConfigs, setExportConfigs] = useState([]);
@@ -248,7 +248,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
 
   useEffect(() => {
     const load = async () => {
-      if (canManageUsers || canManageAssignments) {
+      if (capabilities.users !== false && (canManageUsers || canManageAssignments)) {
         await fetchUsers();
       }
       if (canManageValidations) {
@@ -259,7 +259,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
       }
     };
     load();
-  }, [canManageUsers, canManageAssignments, canManageValidations, canManageCorpus, fetchUsers, fetchValidations, fetchCorpora]);
+  }, [canManageUsers, canManageAssignments, canManageValidations, canManageCorpus, fetchUsers, fetchValidations, fetchCorpora, capabilities.users]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1402,7 +1402,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
             onClick={() => setActiveTab('assignments')}
             className={`px-4 py-2 text-sm font-medium border-b-2 ${activeTab === 'assignments' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
           >
-            Assignments
+            {capabilities.users === false ? 'Statuses' : 'Assignments'}
           </button>
         )}
         {canManageValidations && (
@@ -1421,7 +1421,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
         >
           Corpus Management
         </button>}
-        {canManageCorpus && <button
+        {canManageCorpus && capabilities.split_document !== false && <button
           type="button"
           onClick={openSplitPanel}
           className={`px-4 py-2 text-sm font-medium border-b-2 ${activeTab === 'split-document' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
@@ -1669,7 +1669,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
             </div>
           )}
 
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+            {capabilities.users !== false && <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
               <h3 className="text-lg font-semibold">Assign matching documents</h3>
               <form onSubmit={handleAssignmentSubmit} className="space-y-4 text-sm">
                 <div>
@@ -1718,7 +1718,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                     : 'Assign documents'}
                 </button>
               </form>
-          </div>
+          </div>}
 
           <div className="grid gap-6 md:grid-cols-2">
             {adminLevel >= 2 && <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
@@ -2134,10 +2134,10 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                       value={corpusExportMode}
                       onChange={(e) => setCorpusExportMode(e.target.value)}
                     >
-                      <option value="xml">XML</option>
-                      <option value="spreadsheet">Spreadsheet (SGML)</option>
-                      <option value="xlsx">Spreadsheet (.xlsx)</option>
-                      <option value="conllu" disabled={!canExportConllu}>CoNLL-U (.conllu)</option>
+                      {capabilities.exports?.xml !== false && <option value="xml">XML</option>}
+                      {capabilities.exports?.sgml !== false && <option value="spreadsheet">Spreadsheet (SGML)</option>}
+                      {capabilities.exports?.xlsx !== false && <option value="xlsx">Spreadsheet (.xlsx)</option>}
+                      {capabilities.exports?.conllu !== false && <option value="conllu" disabled={!canExportConllu}>CoNLL-U (.conllu)</option>}
                     </select>
                     {!canExportConllu && <p className="text-xs text-slate-500 mt-1">CoNLL-U export requires a Dendroid project configuration.</p>}
                   </div>
@@ -2387,7 +2387,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                 </div>
 
                 {/* Update Repository Row */}
-                <div className="flex flex-col md:flex-row items-end gap-4">
+                {capabilities.github !== false && <div className="flex flex-col md:flex-row items-end gap-4">
                   <div className="flex-1 w-full">
                     <label className="block text-slate-600 mb-1">Repository</label>
                     <input
@@ -2412,7 +2412,7 @@ export default function AdminView({ apiCall, user, token, projectName, isNavDark
                       ? 'Updating...'
                       : 'Update repository'} <Shield size={14} className="opacity-60" />
                   </button>
-                </div>
+                </div>}
               </div>
             </div>
           )}

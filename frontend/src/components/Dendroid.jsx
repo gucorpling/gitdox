@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useEffect, useMemo } from 'react';
+﻿import { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react';
 import { ChevronDown, ChevronRight, Upload, X, ChevronLeft, Info, Users, Merge } from 'lucide-react';
 import { UdSyntax } from '../customIcons';
 import { parseEdeps, stringifyEdeps, hasAnnotationData, getAvailableAnns, getDisplayableAnns, getDisplayedAnnotator, buildFallbackText, mergeSentences } from './dendroid/sentences.js';
@@ -877,6 +877,7 @@ export function Dendroid({
   },
   tokenDistance = 30,
   canUseSourceViews = true,
+  onConvertToConllu,
   onChange
 }) {
 
@@ -1575,8 +1576,20 @@ export function Dendroid({
       setSentences(parsed);
       if (colorMap === null && parsed.length > 0) setColorMap(generateColorMap(parsed));
       if (parsed.length > 0 && expandedIds.size === 0) setExpandedIds(new Set([parsed[0].id]));
-    } catch (e) { alert(e.message); console.error("Failed to parse initial data", e); }
+    } catch (e) { if (!onConvertToConllu) { alert(e.message); console.error("Failed to parse initial data", e); } }
   }
+
+  const convertInitialData = useEffectEvent(() => {
+    try {
+      const parsed = initialFormat === 'conllu' ? parseCoNLLU(initialData) : parseSocialCalc(initialData);
+      onConvertToConllu(null, exportCoNLLU(parsed, 'LATEST'));
+    } catch (error) {
+      onConvertToConllu(error);
+    }
+  });
+  useEffect(() => {
+    if (onConvertToConllu) convertInitialData();
+  }, [onConvertToConllu]);
 
   const applyRawData = () => {
     try {
